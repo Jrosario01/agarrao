@@ -32,6 +32,29 @@ Privacy rule for every lookup: strip the query string and fragment (where person
 
 Sources: developers.google.com/safe-browsing (terms 2025-11-20), spamhaus.com free DQS terms, urlhaus.abuse.ch/api, abuse.ch/terms-of-use (2026-10-21), openphish.com/terms.html, urlscan.io/terms, docs.virustotal.com/reference/public-vs-premium-api (2025-12-23), developers.cloudflare.com/security-center/investigate/scan-limits (2026-04-16), phishtank.org/register.php, surbl.org/usage-policy (2024-05-10), malwarebytes.com/tos, malwarebytes.com/eula, malwarebytes.com/press (2026-04-29, 2026-10-05).
 
+### Second check (2026-12-07, before building step 3b)
+
+- **Google Safe Browsing:** use v5 `hashes.search` in "No-Storage Real-Time Mode" (v4 is deprecated; v4 Lookup and v5 `urls.search` send whole links, and Google may share `urls.search` links with third parties). `GET https://safebrowsing.googleapis.com/v5/hashes:search?key=KEY&hashPrefixes=<base64>`: only 4-byte SHA-256 prefixes of the canonicalized link expressions (at most 30) are sent; our code compares the full hashes returned. Discard `CANARY` details. Response format (protobuf vs JSON) *to test*. Treat errors as "no result", never as clean. Terms (2025-11-20): non-commercial; warnings must be hedged ("suspected", "may be") and carry "Advisory provided by Google" with a link, never on other sources' warnings. Card or billing account *unconfirmed* (likely not needed). Canonicalization: developers.google.com/safe-browsing/reference/URLs.and.Hashing.
+- **Spamhaus free DQS** ("Blocklists via DNS Query"): still free for non-commercial use, 100k queries/day. **The sign-up form requires confirming you run your own email server**, which the owner doesn't, so it's not usable without asking Spamhaus. Query `<domain>.<key>.dbl.dq.spamhaus.net`; codes 127.0.1.x (2 low reputation, 4 phishing, 5 malware, 6 botnet, 102-106 abused legitimate domains), 127.255.255.x are errors, anything outside 127/8 is tampering.
+- **abuse.ch (URLhaus, MalwareBazaar):** free Auth-Key at auth.abuse.ch (sign in, connect a second sign-in provider, save profile, create the key). Terms (updated 2026-10-21): not-for-profit use, no high-volume harvesting, no AI training on the data (an agent reading lookup results isn't training). URLhaus: `POST https://urlhaus-api.abuse.ch/v1/host/` (`host=`) or `/v1/url/` (`url=`), header `Auth-Key`; `query_status` `ok` = listed, `no_results` = not found. It tracks malware-delivery links, not phishing pages. MalwareBazaar: `POST https://mb-api.abuse.ch/api/v1/` with `query=get_info&hash=<sha256>`; `hash_not_found` = unknown.
+- **OpenPhish:** `openphish.com/feed.txt` now redirects to `raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt` (followed automatically). Personal non-commercial use only, no redistribution: replies say "listed in a phishing feed", never quote the feed.
+
+### Web search for scam reports (`search_reports`), checked 2026-12-07
+
+| Option | Card? | Free amount | Concern |
+|---|---|---|---|
+| Brave Search API | **Yes** (anti-fraud check) | $5 credit/month, about 1,000 searches; a monthly cap keeps it at $0 | One provider with its own index; query logs kept up to 90 days |
+| Exa | No | $10 credit/month | Queries used to train its models: send only a domain or phone number, never message text |
+| Tavily | No | 1,000 searches/month | May forward queries to Google |
+| Google Custom Search | - | - | Closed to new customers, shuts down 2027-01-01 |
+| Bing Search API | - | - | Retired 2025-08-11 |
+| Mojeek, Kagi | Yes / prepaid | none | Paid |
+| SearXNG (self-hosted) | No | free | Sends each query to many engines, which block it with CAPTCHAs |
+| FTC Do Not Call API | No | free | Can't search by phone number |
+| BBB, 800notes | - | - | Terms forbid automated use / blocks it |
+
+Sources: developers.google.com/safe-browsing (reference, v5 hashes.search, No.Storage.Real.Time.Mode, terms), spamhaus.com free DQS page, terms and FAQ, docs.spamhaus.com DQS docs, abuse.ch/terms-of-use, auth.abuse.ch, urlhaus.abuse.ch/api, bazaar.abuse.ch/api, openphish.com terms and github.com/openphish/public_feed, brave.com/search/api (terms 2026-09-01), exa.ai and tavily.com pricing and privacy pages, developers.google.com/custom-search, api.ftc.gov.
+
 ## 2. Texting channel without registration paperwork (milestone 5)
 
 **Decision 2026-12-07: dropped.** Every option needed paperwork, a paid SIM, or unofficial tools. The channel is email only; family members email screenshots of texts and WhatsApp messages, and share WhatsApp voice notes to email (milestone 5). Notes below are kept in case this is revisited.
