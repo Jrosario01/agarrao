@@ -99,6 +99,8 @@ async def main() -> None:
             "ENABLE_TOOL_SEARCH": "false",
             # Don't save a transcript of the run to ~/.claude (rule 6: no message content on disk).
             "CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1",
+            # Never load the owner's claude.ai connectors (Gmail, Drive...) into the agent.
+            "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
         },
     )
 

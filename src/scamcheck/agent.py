@@ -48,6 +48,8 @@ def build_options(server: Any, allowed_tools: list[str]) -> ClaudeAgentOptions:
         env={
             "ENABLE_TOOL_SEARCH": "false",  # few tools: load them up front
             "CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1",  # no transcript on disk (rule 6)
+            # Never load the owner's claude.ai connectors (Gmail, Drive...) into the agent (rule 2).
+            "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
         },
     )
 
