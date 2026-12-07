@@ -41,7 +41,7 @@ Build these as custom tools. The agent gets **only** these. No shell, no file wr
 | `expand_link` | Follows redirects without rendering the page. Returns the chain and the final address. Runs inside the isolated sandbox (section 6), never from the host. |
 | `domain_info` | Registration date, registrar, and country for a domain (RDAP or WHOIS). |
 | `lookalike_check` | Compares a domain against a list of brands for typos, swapped characters, lookalike letters from other alphabets, and misleading subdomains. The list stores each brand's verified official domains, covers the US and Dominican Republic companies the family uses, and grows over time. Code does the comparison; the agent judges the findings. |
-| `reputation_check` | Asks public blocklists whether a link or domain is already reported as malicious. |
+| `reputation_check` | Asks several independent sources whether a link, domain, phone number, or email address is already reported as malicious: Malwarebytes ScamGuard, Spamhaus DBL, URLhaus, and the OpenPhish feed (checked locally). Each source's findings are reported separately so the agent can weigh them. A clean result from every source is never called "safe". Details: `docs/research-2026-12.md`. |
 | `visit_page` | Opens a link in the isolated browser (section 6). Returns a screenshot, the final address, the page title, whether there is a login or payment form, and where that form sends data. |
 | `search_reports` | Web search for existing scam reports matching the message's wording, phone number, or domain. |
 | `phone_info` | For text and WhatsApp scams: country and line type of the sending number. |
