@@ -4,8 +4,11 @@ version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
     "claude-agent-sdk>=0.2.190",
+    "phonenumbers>=9.0.45",
     "pillow>=13.0.0",
     "python-dotenv>=1.2.4",
+    "tldextract>=5.4.0",
+    "zxing-cpp>=3.2.1",
 ]
 
 [project.scripts]
@@ -19,7 +22,16 @@ build-backend = "uv_build"
 [tool.uv.build-backend]
 module-name = "scamcheck"  # the code lives in src/scamcheck/
 
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
 [tool.uv]
 # Use uv's own Python builds, never the system ones
 # (this machine has a broken /usr/bin/python3.13).
 python-preference = "only-managed"
+
+[tool.pytest.ini_options]
+# `uv run pytest`: free offline tests (no AI, no network, no API key)
+testpaths = ["tests"]

@@ -11,21 +11,13 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
+from .domains import has_real_ending, split_host
+
 # Link shorteners hide where a link really goes.
 SHORTENERS = {
     "bit.ly", "bitly.com", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly",
     "rebrand.ly", "cutt.ly", "shorturl.at", "rb.gy", "t.ly", "s.id", "tiny.cc", "lnkd.in",
     "bit.do", "qrco.de", "short.io", "tr.im", "v.gd", "x.co", "u.to", "clck.ru", "shorturl.com",
-}
-
-# Endings accepted for web addresses written without "http" (common in text messages).
-# Step 2 replaces this short list with the full public list of endings.
-COMMON_TLDS = {
-    "com", "net", "org", "info", "biz", "co", "io", "me", "us", "do", "es", "mx", "uk", "ca",
-    "app", "xyz", "top", "site", "online", "shop", "store", "click", "link", "live", "life",
-    "support", "help", "services", "center", "page", "today", "world", "cc", "ru", "cn", "tk",
-    "ml", "ga", "cf", "gq", "icu", "vip", "win", "bid", "loan", "work", "cfd", "sbs", "pro",
-    "mobi", "gov", "edu",
 }
 
 SCHEME_URL = re.compile(r"(?:https?://|www\.)[^\s<>\"'`]+", re.IGNORECASE)
@@ -63,8 +55,11 @@ def _is_ip(host: str) -> bool:
 
 
 def _same_site(shown: str, real: str) -> bool:
-    shown, real = shown.removeprefix("www."), real.removeprefix("www.")
-    return real == shown or real.endswith("." + shown)
+    """Do both names belong to the same owner? (www.paypal.com and paypal.com do.)"""
+    shown_owner, real_owner = split_host(shown).owner, split_host(real).owner
+    if shown_owner and real_owner:
+        return shown_owner == real_owner
+    return shown.removeprefix("www.") == real.removeprefix("www.")
 
 
 def _flags(url: str, host: str) -> list[str]:
@@ -114,7 +109,7 @@ def find_links(text: str) -> list[Link]:
     for m in BARE_DOMAIN.finditer(text):
         if any(start <= m.start() < end for start, end in taken):
             continue  # already part of a full link
-        if m.group(2).lower() not in COMMON_TLDS:
+        if not has_real_ending(m.group(1)):
             continue  # e.g. "notes.txt" is not a web address
         _add(found, _clean(m.group(0)))
     return list(found.values())

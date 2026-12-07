@@ -10,7 +10,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from .agent import investigate
+from .agent import MODEL, PRACTICE_MODEL, investigate
 from .intake import CannotCheck, load
 from .prompts import LANGUAGE_NAMES
 from .verdict import FALLBACK_REPLIES, check_family_reply, incomplete_verdict, render_report
@@ -24,6 +24,8 @@ def main() -> None:
     )
     parser.add_argument("file", type=Path, help="an .eml email file, a .txt text file, or a picture")
     parser.add_argument("--lang", choices=["en", "es"], default="en", help="language of the family reply")
+    parser.add_argument("--practice", action="store_true",
+                        help=f"practice run on the cheap model ({PRACTICE_MODEL}); testing only, not for real checks")
     args = parser.parse_args()
 
     # The key comes from .env, into this process only. Without it, stop: the SDK
@@ -37,8 +39,11 @@ def main() -> None:
     except CannotCheck as error:
         sys.exit(f"Can't check that file: {error}")
 
+    model = PRACTICE_MODEL if args.practice else MODEL
+    if args.practice:
+        print(f"*** PRACTICE RUN on {PRACTICE_MODEL}: for testing only, not for real checks ***")
     print(f"Checking {evidence.source_name} ({evidence.kind})...\n", flush=True)
-    run = asyncio.run(investigate(evidence, args.lang))
+    run = asyncio.run(investigate(evidence, args.lang, model))
 
     verdict = run["verdict"]
     if verdict is None:

@@ -11,3 +11,4 @@ __pycache__/
 # Local verdict database (SQLite)
 *.db
 *.sqlite3
+.pytest_cache/

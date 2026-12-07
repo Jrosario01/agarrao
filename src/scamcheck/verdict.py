@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from .links import find_links
+
 VERDICT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -74,8 +76,6 @@ _FORBIDDEN = [
      'says "seguro" (safe)'),
     (re.compile(r"\bsin\s+peligro\b", re.IGNORECASE), 'says "sin peligro" (safe)'),
     (re.compile(r"https?://|www\.", re.IGNORECASE), "contains a link"),
-    (re.compile(r"\b[\w.-]+\.(com|net|org|info|co|io|do|us|xyz|top|site|online|shop|app)\b",
-                re.IGNORECASE), "contains a web address"),
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "contains an email address"),
     (re.compile(r"\+?\d[\d\s().-]{6,}\d"), "contains a phone number"),
 ]
@@ -83,7 +83,10 @@ _FORBIDDEN = [
 
 def check_family_reply(reply: str) -> list[str]:
     """Return the rule 5 problems in a reply (empty list = the reply passes)."""
-    return [problem for pattern, problem in _FORBIDDEN if pattern.search(reply)]
+    problems = [problem for pattern, problem in _FORBIDDEN if pattern.search(reply)]
+    if "contains a link" not in problems and find_links(reply):
+        problems.append("contains a web address")  # any real web ending, e.g. "bank-help.top"
+    return problems
 
 
 def incomplete_verdict(language: str, why: str) -> dict:
@@ -116,6 +119,7 @@ def render_report(verdict: dict, run: dict) -> str:
     ]
     lines += [f"  {i}. {step}" for i, step in enumerate(run["steps"], 1)] or ["  (none)"]
     lines += [
+        f"Model: {run['model']}",
         f"Tools the agent could see: {', '.join(run['tools_seen']) or '(unknown)'}",
         f"Reply check (rule 5): {run['reply_check']}",
         f"Run: {run['outcome']}, {run['turns']} turns, cost ${run['cost']:.4f}"

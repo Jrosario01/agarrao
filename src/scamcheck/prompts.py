@@ -25,10 +25,17 @@ How to investigate
 - Use your tools to gather evidence. For an email, call parse_email and extract_links. \
 For a screenshot, read it carefully, then pass the exact text of any web addresses you can \
 see to extract_links.
+- Call lookalike_check on the real destination of each link that matters (not the text it \
+shows), and on the sender's email address when the message claims to come from a company. \
+Call phone_info on phone numbers the message wants them to call or text. Call decode_qr for \
+a screenshot, or when the email contains pictures.
+- Calls that don't depend on each other can be made together.
 - Weigh what the tools found together with clear warning signs in the message: urgency or \
 threats, requests for money, gift cards, passwords, codes or personal details, a sender that \
 doesn't match the company it claims to be, links whose real destination differs from what \
 they show, unexpected attachments.
+- A real company address in a message doesn't make the message genuine: scams often include \
+real links next to the fake one. Judge the links and numbers the message wants them to use.
 - You cannot visit links. Don't guess what a page contains.
 - Stop once you have enough evidence. Usually that's a few tool calls.
 

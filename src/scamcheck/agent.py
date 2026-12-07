@@ -20,7 +20,10 @@ from .prompts import SYSTEM_PROMPT, user_content
 from .tools import build_tools
 from .verdict import VERDICT_SCHEMA
 
-MODEL = "claude-opus-5-5"
+MODEL = "claude-opus-5-5"  # real checks
+# Practice runs only (`investigate --practice`): about 40 times cheaper, weaker judgment.
+# For checking that things run, never for verdicts the family relies on.
+PRACTICE_MODEL = "claude-haiku-5-5"
 MAX_TURNS = 12
 MAX_BUDGET_USD = 0.40  # per investigation; the SDK's estimate can overshoot a little
 SERVER_NAME = "scamcheck"
@@ -33,9 +36,9 @@ class UnexpectedTools(RuntimeError):
     """The agent could see a tool that isn't ours (rule 2). The run is stopped."""
 
 
-def build_options(server: Any, allowed_tools: list[str]) -> ClaudeAgentOptions:
+def build_options(server: Any, allowed_tools: list[str], model: str = MODEL) -> ClaudeAgentOptions:
     return ClaudeAgentOptions(
-        model=MODEL,
+        model=model,
         system_prompt=SYSTEM_PROMPT,
         setting_sources=[],  # don't load ~/.claude settings or this repo's CLAUDE.md
         mcp_servers={SERVER_NAME: server},
@@ -59,14 +62,14 @@ async def _one_message(content: list[dict[str, Any]]) -> AsyncIterator[dict[str,
     yield {"type": "user", "message": {"role": "user", "content": content}}
 
 
-async def investigate(evidence: Evidence, language: str) -> dict[str, Any]:
+async def investigate(evidence: Evidence, language: str, model: str = MODEL) -> dict[str, Any]:
     tools = build_tools(evidence)
     server = create_sdk_mcp_server(name=SERVER_NAME, version="0.1.0", tools=tools)
     allowed = [f"mcp__{SERVER_NAME}__{t.name}" for t in tools]
-    options = build_options(server, allowed)
+    options = build_options(server, allowed, model)
 
     run: dict[str, Any] = {
-        "verdict": None, "outcome": "not started", "turns": 0, "cost": None,
+        "model": model, "verdict": None, "outcome": "not started", "turns": 0, "cost": None,
         "tools_seen": [], "steps": [], "error": None,
     }
     try:
