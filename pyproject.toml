@@ -1,0 +1,13 @@
+[project]
+name = "phishing-scam-investigator"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "claude-agent-sdk>=0.2.190",
+    "python-dotenv>=1.2.4",
+]
+
+[tool.uv]
+# Use uv's own Python builds, never the system ones
+# (this machine has a broken /usr/bin/python3.13).
+python-preference = "only-managed"

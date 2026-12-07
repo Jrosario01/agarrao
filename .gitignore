@@ -1,0 +1,13 @@
+# Secrets: never commit (rule 7). The template is the only exception.
+.env
+.env.*
+!.env.example
+
+# Python virtual environment and caches
+.venv/
+__pycache__/
+*.pyc
+
+# Local verdict database (SQLite)
+*.db
+*.sqlite3
