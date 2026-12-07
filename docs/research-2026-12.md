@@ -42,7 +42,9 @@ Owner requirement: no carrier (10DLC), RCS Business, or Meta business registrati
 | Android notification listener plus reply actions | Yes | Text reliable; images *unverified*, likely preview only | Fiddly | Small | Breaks when notification formats change. |
 | Telegram bot | No | Compressed but readable; "send as file" keeps the original | Low | $0 | Official API, lowest risk. Family must install Telegram. |
 
-Options that need no spare phone:
+Update 2026-12-07: the family mostly uses SMS/RCS and WhatsApp, not Signal or Telegram. A spare Android phone needs a prepaid SIM to get a number; RCS then runs over Wi-Fi. Signal can't receive regular texts: it dropped SMS support on Android in 2023. Cheapest RCS-capable prepaid plan: to research at M5.
+
+Earlier options for when no spare phone is available:
 - **Signal bot:** signal-cli runs on the computer, with no phone involved. It needs a number that can receive one verification text; a free Google Voice number may work (*unverified*). Family members install Signal. Picture quality is good. It's an unofficial client, but long-standing and actively maintained (v0.14.11).
 - **Telegram bot:** official and free, with no number needed. Family members install Telegram.
 - **Email (M4):** attachments keep full quality, with no app to install.

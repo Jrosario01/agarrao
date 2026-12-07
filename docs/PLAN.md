@@ -41,7 +41,7 @@ Build these as custom tools. The agent gets **only** these. No shell, no file wr
 | `expand_link` | Follows redirects without rendering the page. Returns the chain and the final address. Runs inside the isolated sandbox (section 6), never from the host. |
 | `domain_info` | Registration date, registrar, and country for a domain (RDAP or WHOIS). |
 | `lookalike_check` | Compares a domain against a list of brands for typos, swapped characters, lookalike letters from other alphabets, and misleading subdomains. The list stores each brand's verified official domains, covers the US and Dominican Republic companies the family uses, and grows over time. Code does the comparison; the agent judges the findings. |
-| `reputation_check` | Asks several independent sources whether a link, domain, phone number, or email address is already reported as malicious: Malwarebytes ScamGuard, Spamhaus DBL, URLhaus, and the OpenPhish feed (checked locally). Each source's findings are reported separately so the agent can weigh them. A clean result from every source is never called "safe". Details: `docs/research-2026-12.md`. |
+| `reputation_check` | Asks several independent sources whether something in the message is already reported as malicious. Links and domains: Google Safe Browsing (hash-prefix mode), Malwarebytes ScamGuard, Spamhaus DBL, URLhaus, and the OpenPhish feed (checked locally). Phone numbers and email addresses (the sender's and any in the message): Malwarebytes ScamGuard. Each source's findings are reported separately so the agent can weigh them. A clean result from every source is never called "safe". Details: `docs/research-2026-12.md`. |
 | `visit_page` | Opens a link in the isolated browser (section 6). Returns a screenshot, the final address, the page title, whether there is a login or payment form, and where that form sends data. |
 | `search_reports` | Web search for existing scam reports matching the message's wording, phone number, or domain. |
 | `phone_info` | For text and WhatsApp scams: country and line type of the sending number. |
@@ -160,7 +160,8 @@ Each milestone ends with something that runs.
 
 ### M5. Text and WhatsApp channel
 - A number family members can send text or screenshots to, with no carrier, RCS Business, or Meta registration paperwork (owner decision, 2026-12-07). Picture quality must be good enough to read screenshots, so plain MMS is out.
-- Leading option: RCS through the open-source libgm library (Google Messages) on a spare Android phone with its own prepaid number and Google account, never the owner's phone. Fallback: a Telegram bot. Details and risks: `docs/research-2026-12.md`.
+- The family mostly uses regular texting (SMS/RCS) and WhatsApp, so the channel should be one of those.
+- Leading option: RCS through the open-source libgm library (Google Messages) on a spare Android phone with a cheap prepaid SIM for its own number. It gets its own Google account and is never the owner's main phone. WhatsApp on the same number to look into later. Details and risks: `docs/research-2026-12.md`.
 - **Voice notes.** Transcribe incoming audio with Whisper. Two cases: the person describes what happened (judge it against known scam patterns, since there are no links), or the person forwards a voice note a scammer sent (analyze what it says).
 - Test transcription on Dominican Spanish recordings before relying on it. If the transcript is unclear, the agent asks the person to type it or send a screenshot.
 - **Done when:** a screenshot and a voice note sent from a registered phone each get a reply in the same chat.
