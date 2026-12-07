@@ -7,11 +7,11 @@ Project folder: `phishing-scam-investigator`.
 An AI agent that investigates a suspicious message and tells the person, in plain language, whether it is a scam and what to do.
 
 - **Who uses it:** family members, including older relatives who are not technical. They speak English or Spanish.
-- **What they send:** a forwarded email, a pasted text message, or a screenshot of a text or WhatsApp message.
+- **What they send:** an email to the checker's inbox: a forwarded suspicious email, a screenshot of a suspicious text or WhatsApp message attached to an email, or the message pasted in.
 - **What they get back:** a short verdict, one sentence of why, and one safe next step.
 - **What the owner gets:** the full technical report, plus an alert when a family member receives something dangerous.
 
-It is a single-purpose scam checker. It is not a general chat assistant, and it must stay that way (see section 9).
+It is a single-purpose scam checker. It is not a general chat assistant, and it must stay that way.
 
 ## 2. Why this is an agent and not a chat
 
@@ -23,7 +23,7 @@ It is a single-purpose scam checker. It is not a general chat assistant, and it 
 
 ## 3. How one investigation works
 
-1. **Intake.** Accept one of: an email file (`.eml`) or forwarded email text, plain text, an image (screenshot), or a voice note. Voice notes are transcribed to text first (section 7), then handled like any other message. Once channels exist, an instant acknowledgment goes out before the investigation starts (section 6).
+1. **Intake.** Accept one of: an email file (`.eml`) or forwarded email text, plain text, or an image (screenshot). Once the email channel exists, an instant acknowledgment goes out before the investigation starts (section 6).
 2. **Extract.** Pull out the claimed sender (name, address, or phone number), every link, any attachment names and types, and what the message asks for (money, password, code, gift cards, urgency, secrecy).
 3. **Investigate.** The agent chooses among its tools (section 4) and keeps going until it has enough evidence or hits its limits.
 4. **Decide.** Produce a structured verdict (section 5).
@@ -79,7 +79,7 @@ One structured result per investigation:
 - **Attachments are never opened** in version 1. The agent reports the name and type and treats unexpected attachments as a risk signal.
 - **Limits.** A cap on steps and on spend per investigation. If the cap is hit, the verdict is `suspicious` with an honest note that the check was incomplete.
 - **Privacy.** Messages and screenshots are deleted after the reply. The stored record holds the verdict, the domains checked, and a timestamp. Screenshots can contain other people's names and numbers, so nothing from them goes into logs.
-- **Approved senders only.** Once channels exist (milestones 4 and 5), only registered family addresses and numbers get a reply.
+- **Approved senders only.** Once the email channel exists (milestone 4), only registered family email addresses get a reply.
 - **Fallback when it fails.** Three parts:
   - An instant acknowledgment, sent by a small piece that is separate from the agent so it still works if the agent crashes: "Got it, checking now. If you don't hear back in 10 minutes, try again or reach out to the owner." (Spanish version for Spanish speakers.)
   - An alert to the owner whenever a message goes unanswered for 10 minutes or the agent errors out.
@@ -92,30 +92,26 @@ One structured result per investigation:
 - **Isolated browser:** Playwright inside a Docker container, with its traffic routed through a free-tier VPN (provider chosen in M2).
 - **Storage:** SQLite for verdict records.
 - **Secrets:** environment variables in a `.env` file that is never committed.
-- **Voice notes:** Whisper (open-source speech-to-text), run locally so transcription costs nothing per message. Use a small model size that fits the host's memory.
 - **QR codes:** an open-source QR decoding library.
 
 ### Hosting: no new spending
 
 - **Milestones 0 to 3** run on the owner's own Linux machine. No server needed.
 - **Milestone 4 onward** needs something always on. In order of preference:
-  1. A free cloud tier with enough memory for the browser and Whisper (at least 2 GB, more is better). Oracle Cloud's Always Free Arm instances are the main candidate. Verify the current limits and that capacity is available at sign-up, and confirm the browser and Whisper builds work on Arm. The browser container is blocked from local addresses.
+  1. A free cloud tier with enough memory for the browser (at least 2 GB, more is better). Oracle Cloud's Always Free Arm instances are the main candidate. Verify the current limits and that capacity is available at sign-up, and confirm the browser build works on Arm. The browser container is blocked from local addresses.
   2. The owner's home computer, with a queue so nothing is lost while it is asleep, off, or offline (design below).
 - A small 1 GB VPS is **not** an option for running the agent: it doesn't have enough memory.
 - A paid VPS is the fallback only if neither free option works out.
-- Keep memory use low: one investigation at a time, a small Whisper model, and the browser container started only when needed.
+- Keep memory use low: one investigation at a time, and the browser container started only when needed.
 
 ### Home-computer fallback: queue, don't drop
 
 A sleeping computer cannot check anything, so the queue has to live somewhere that is always awake. None of this uses the AI model, so it costs no tokens.
 
 - **Email.** The inbox is the queue. The agent pulls unread mail whenever the computer is awake. Mail that arrives while it is asleep simply waits and is processed, oldest first, on wake. For the instant acknowledgment on email, use the mailbox provider's built-in auto-reply, which works even when the computer is asleep: "Got it. If you don't hear back in 10 minutes, try again or reach out to the owner."
-- **Text and WhatsApp.** Providers push messages to a public address, and a sleeping computer cannot receive them. A tiny always-on **receiver** takes the push, stores the message in a queue, and sends the acknowledgment. It needs only a few megabytes, so it can run on a small 1 GB VPS or on a free serverless tier. The home computer pulls from that queue when awake, so it needs no ports open to the internet.
-- **Heartbeat.** The home computer checks in with the receiver every minute. The receiver cannot tell asleep from off from offline, and does not need to: no recent heartbeat means "worker unavailable, hold the message."
-- **Honest acknowledgment.** With a recent heartbeat: "Got it, checking now. If you don't hear back in 10 minutes, try again or reach out to the owner." Without one: "Got it. The checker is offline right now. Your message is saved and will be checked when it's back. Until then, don't click or reply to anything in it. If it's urgent, reach out to the owner."
 - **Network checks before spending tokens.** The agent confirms it has a working connection before starting an investigation. If the connection drops mid-investigation, the message goes back in the queue. A message is attempted at most twice; after that it is marked failed and the owner is alerted, so a flaky connection cannot run up costs.
 - **Late answers.** A message answered hours later still gets a full verdict, with a short note that the reply was delayed.
-- **Owner alert.** If messages have been waiting more than a set time, the receiver notifies the owner.
+- **Owner alert.** If messages have been waiting more than a set time, something that stays awake while the home computer sleeps notifies the owner. One option is a tiny check on a small always-on server that only looks at the inbox. Design this in M4.
 
 ### Keeping AI costs down
 
@@ -152,19 +148,14 @@ Each milestone ends with something that runs.
 - **Done when:** the scorecard and cost report run with one command and the results are written to a file.
 
 ### M4. Email channel
-- A dedicated inbox. Family members forward a suspicious email, the agent replies.
+- A dedicated inbox. Family members forward a suspicious email, or email a screenshot of a suspicious text or WhatsApp message, and the agent replies.
 - Approved-senders list.
 - Move to the always-on host (section 7, Hosting).
 - The instant acknowledgment and the unanswered-message alert (section 6).
-- **Done when:** a forwarded email from a registered address gets the acknowledgment at once and a verdict within two minutes, an unregistered address gets nothing, and stopping the agent on purpose triggers the alert to the owner.
+- **Done when:** a forwarded email and an emailed screenshot of a text message, both from a registered address, each get the acknowledgment at once and a verdict within two minutes; an unregistered address gets nothing; and stopping the agent on purpose triggers the alert to the owner.
 
-### M5. Text and WhatsApp channel
-- A number family members can send text or screenshots to, with no carrier, RCS Business, or Meta registration paperwork (owner decision, 2026-12-07). Picture quality must be good enough to read screenshots, so plain MMS is out.
-- The family mostly uses regular texting (SMS/RCS) and WhatsApp, so the channel should be one of those.
-- Leading option: RCS through the open-source libgm library (Google Messages) on a spare Android phone with a cheap prepaid SIM for its own number. It gets its own Google account and is never the owner's main phone. WhatsApp on the same number to look into later. Details and risks: `docs/research-2026-12.md`.
-- **Voice notes.** Transcribe incoming audio with Whisper. Two cases: the person describes what happened (judge it against known scam patterns, since there are no links), or the person forwards a voice note a scammer sent (analyze what it says).
-- Test transcription on Dominican Spanish recordings before relying on it. If the transcript is unclear, the agent asks the person to type it or send a screenshot.
-- **Done when:** a screenshot and a voice note sent from a registered phone each get a reply in the same chat.
+### M5. Text and WhatsApp channel (dropped)
+- Dropped 2026-12-07 (owner decision): every texting and WhatsApp option needed registration paperwork, a paid SIM, or unofficial tools. Family members screenshot a suspicious text or WhatsApp message and email it instead (M4). Voice notes were dropped with it. Research kept in `docs/research-2026-12.md`.
 
 ### M6. Family features
 - Guardian alert: the owner is notified when a family member gets a `scam` verdict.
@@ -178,17 +169,16 @@ Each milestone ends with something that runs.
 
 ## 9. Channel notes
 
-- **WhatsApp.** The WhatsApp Business platform does not allow general-purpose AI assistants. A bot with one specific job is the permitted kind. This agent must only check messages for scams and must decline anything else. Read the current WhatsApp Business terms before launch.
-- **Text messages.** Sending texts from software in the US requires registering the number and its purpose with the provider. Expect a registration step.
+- **Text and WhatsApp.** Not used as channels (see M5). Screenshots of them arrive by email.
 - **Email forwarding.** A normal forward drops the original technical headers, so sender authentication is usually unavailable. The agent relies on links, content, and the visible sender. "Forward as attachment" keeps the headers and can be offered to more technical users.
 
 ## 10. Not in version 1
 
 - Opening or scanning attachments.
-- Live phone calls and voicemail. (Voice notes are covered in milestone 5.)
+- Live phone calls, voicemail, and voice notes.
 - Replying with a voice note. A later option for relatives who struggle to read.
 - An onboarding flow. The owner tells family members directly; the acknowledgment message covers the rest.
-- A website or app. The channels are email and messaging.
+- A website or app, or a text/WhatsApp channel. The only channel is email.
 - Any use beyond scam checking.
 
 ## 11. Known limits to state openly

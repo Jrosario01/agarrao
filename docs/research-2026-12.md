@@ -33,6 +33,8 @@ Sources: developers.google.com/safe-browsing (terms 2025-11-20), spamhaus.com fr
 
 ## 2. Texting channel without registration paperwork (milestone 5)
 
+**Decision 2026-12-07: dropped.** Every option needed paperwork, a paid SIM, or unofficial tools. The channel is email only; family members email screenshots of texts and WhatsApp messages. Notes below are kept in case this is revisited.
+
 Owner requirement: no carrier (10DLC), RCS Business, or Meta business registration. MMS is ruled out because picture quality is too poor for screenshots.
 
 | Option | RCS | Pictures | Effort | Cost | Risk |
