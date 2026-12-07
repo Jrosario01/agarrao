@@ -94,8 +94,12 @@ async def main() -> None:
         # Limits: stop after 5 steps or about $0.25, whichever comes first.
         max_turns=5,
         max_budget_usd=0.25,
-        # With one tool, load its definition up front instead of searching for it.
-        env={"ENABLE_TOOL_SEARCH": "false"},
+        env={
+            # With one tool, load its definition up front instead of searching for it.
+            "ENABLE_TOOL_SEARCH": "false",
+            # Don't save a transcript of the run to ~/.claude (rule 6: no message content on disk).
+            "CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1",
+        },
     )
 
     print(f"[task] {PROMPT}\n")
