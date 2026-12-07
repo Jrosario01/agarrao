@@ -8,8 +8,8 @@ Sources so far (no sign-up needed):
   computer, so nothing about the message leaves it.
 - Malwarebytes ScamGuard: asked from our own code, never connected to the agent
   (rule 2). Only its facts are kept; its advice text is dropped.
-Coming in step 3b, once their free keys exist: Google Safe Browsing, Spamhaus,
-URLhaus (links) and MalwareBazaar (attachment fingerprints).
+Coming in step 3b, once their free keys exist: Google Safe Browsing and URLhaus
+(links), MalwareBazaar (attachment fingerprints). Spamhaus was skipped (owner decision).
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ MALWAREBYTES_TIMEOUT_SECONDS = 20
 MAX_DETAIL_CHARS = 300
 
 NOT_SET_UP_YET = {
-    "link": ["Google Safe Browsing", "Spamhaus", "URLhaus"],
+    "link": ["Google Safe Browsing", "URLhaus"],
     "attachment": ["MalwareBazaar"],
 }
 NOTE = ("A source that doesn't list something isn't saying it's safe: new scams often "
