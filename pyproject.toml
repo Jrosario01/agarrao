@@ -4,8 +4,20 @@ version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
     "claude-agent-sdk>=0.2.190",
+    "pillow>=13.0.0",
     "python-dotenv>=1.2.4",
 ]
+
+[project.scripts]
+# `uv run investigate <file>` runs main() in src/scamcheck/cli.py
+investigate = "scamcheck.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "scamcheck"  # the code lives in src/scamcheck/
 
 [tool.uv]
 # Use uv's own Python builds, never the system ones

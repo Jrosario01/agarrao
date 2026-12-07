@@ -1,0 +1,1 @@
+BANRESERVAS: Su tarjeta ha sido bloqueada por actividad inusual. Para reactivarla ingrese en banreservas-verificacion.example.com/acceso antes de 2 horas o llame al 809-555-0147.

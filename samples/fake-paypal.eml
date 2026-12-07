@@ -1,0 +1,51 @@
+From: "PayPal Service" <service@paypa1-support.example.org>
+Reply-To: billing-dept@secure-mail.example.net
+To: you@example.com
+Subject: Urgent: your account has been limited
+Date: Mon, 07 Dec 2026 09:14:00 -0500
+X-Sample-Note: Fake test message for the scam checker. All domains are
+ reserved example domains.
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============4511086899646084380=="
+
+--===============4511086899646084380==
+Content-Type: multipart/alternative;
+ boundary="===============3062031483791872636=="
+
+--===============3062031483791872636==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Dear customer,
+
+We noticed unusual activity on your account. Your account will be permanently=
+ closed in 24 hours unless you confirm your details at https://www.paypal.com=
+/signin
+
+Open the attached invoice for details.
+
+PayPal Security Team
+
+--===============3062031483791872636==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><p>Dear customer,</p><p>We noticed unusual activity on your accou=
+nt. Your account will be <b>permanently closed in 24 hours</b> unless you con=
+firm your details:</p><p><a href=3D"http://paypal.com.account-verify.example.=
+net/login?id=3D8812">https://www.paypal.com/signin</a></p><p>Open the attache=
+d invoice for details.</p><p>PayPal Security Team</p></body></html>
+
+--===============3062031483791872636==--
+
+--===============4511086899646084380==
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Invoice_8812.pdf"
+MIME-Version: 1.0
+
+TVogVGhpcyBpcyBub3QgYSByZWFsIHByb2dyYW0uIEl0IGlzIGEgaGFybWxlc3MgdGVzdCBmaWxl
+IHRoYXQgcHJldGVuZHMgdG8gYmUgb25lLg==
+
+--===============4511086899646084380==--
