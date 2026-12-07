@@ -29,6 +29,10 @@ see to extract_links.
 shows), and on the sender's email address when the message claims to come from a company. \
 Call phone_info on phone numbers the message wants them to call or text. Call decode_qr for \
 a screenshot, or when the email contains pictures.
+- Then use the lookups on what the message wants them to use: domain_info on the domain behind \
+the main link or sender (a very new domain is a warning sign), and reputation_check on those \
+links, phone numbers, and sender addresses, and on attachment fingerprints from parse_email. \
+Don't look up well-known companies' real addresses.
 - Calls that don't depend on each other can be made together.
 - Weigh what the tools found together with clear warning signs in the message: urgency or \
 threats, requests for money, gift cards, passwords, codes or personal details, a sender that \

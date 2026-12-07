@@ -52,6 +52,19 @@ def split_host(host: str) -> Address:
     return Address(host, owner, parts.subdomain, parts.suffix, bool(parts.is_private))
 
 
+_REGISTRY_EXTRACT = tldextract.TLDExtract(cache_dir=None, suffix_list_urls=(), include_psl_private_domains=False)
+
+
+def registered_domain(host: str) -> str:
+    """The name actually registered with a registry: for "evil.github.io" that's
+    "github.io" (the hosting company's), for "usps.com-tracking.example.com" it's "example.com"."""
+    host = host.lower().rstrip(".")
+    if not host or _is_ip(host):
+        return ""
+    parts = _REGISTRY_EXTRACT(host)
+    return f"{parts.domain}.{parts.suffix}" if parts.domain and parts.suffix else ""
+
+
 def has_real_ending(host: str) -> bool:
     """True when the name ends in a real web ending (".com", ".com.do", ".top"...)."""
     return bool(split_host(host).owner)

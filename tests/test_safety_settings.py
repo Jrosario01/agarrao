@@ -13,7 +13,8 @@ from scamcheck.tools import build_tools
 from scamcheck.verdict import VERDICT_SCHEMA
 
 SAMPLES = Path(__file__).resolve().parents[1] / "samples"
-PLANNED_TOOLS = ["parse_email", "extract_links", "lookalike_check", "phone_info", "decode_qr"]
+PLANNED_TOOLS = ["parse_email", "extract_links", "lookalike_check", "phone_info", "decode_qr",
+                 "domain_info", "reputation_check"]
 
 
 def test_only_the_planned_tools_exist():
@@ -54,7 +55,7 @@ def test_refuses_to_start_without_an_api_key(monkeypatch):
 
 
 def test_tools_on_the_samples():
-    parse_email, extract_links, lookalike_check, phone_info, decode_qr = build_tools(load(SAMPLES / "fake-paypal.eml"))
+    parse_email, extract_links, *_ = build_tools(load(SAMPLES / "fake-paypal.eml"))
     error, facts = call(parse_email)
     assert not error and facts["from_address"] == "service@paypa1-support.example.org"
     error, links = call(extract_links)

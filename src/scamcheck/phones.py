@@ -76,3 +76,22 @@ def phone_facts(written: str, default_region: str = "US") -> dict:
         "flags": flags,
         "limits": LIMITS,
     }
+
+
+def to_e164(written: str, default_region: str = "US") -> str | None:
+    """'809-555-0147' -> '+18095550147' (the standard international form), or None."""
+    try:
+        number = phonenumbers.parse(written.strip()[:MAX_INPUT_CHARS], default_region)
+    except NumberParseException:
+        return None
+    if not phonenumbers.is_possible_number(number):
+        return None
+    return phonenumbers.format_number(number, PhoneNumberFormat.E164)
+
+
+def find_phones(text: str, default_region: str = "US") -> set[str]:
+    """Every phone number written in a text, in the standard international form."""
+    return {
+        phonenumbers.format_number(match.number, PhoneNumberFormat.E164)
+        for match in phonenumbers.PhoneNumberMatcher(text, default_region)
+    }

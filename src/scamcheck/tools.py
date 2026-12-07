@@ -7,19 +7,32 @@ the message into a tool call. None of them contact a link (rule 3).
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict
 from typing import Any
 
 from claude_agent_sdk import SdkMcpTool, ToolAnnotations, tool
 
+from .domains import registered_domain
 from .emailparse import email_facts
 from .intake import Evidence
-from .links import find_links
+from .links import find_links, host_of
 from .lookalike import check_address
-from .phones import phone_facts
+from .net import new_client
+from .phones import phone_facts, to_e164
 from .qr import read_codes
+from .rdap import domain_facts
+from .reputation import check_reputation
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True)  # lets the agent run them side by side
+# Read-only too, but they ask outside services (registries, blocklists).
+LOOKUP = ToolAnnotations(readOnlyHint=True, openWorldHint=True)
+ONLY_FROM_THE_MESSAGE = (
+    "Only links, phone numbers, email addresses, and attachment fingerprints that appear in "
+    "the message can be looked up. Nothing else is sent to outside services."
+)
+_FINGERPRINT = re.compile(r"[0-9a-f]{64}")
+_WHOLE_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
 def _ok(data: Any) -> dict[str, Any]:
@@ -69,6 +82,7 @@ def build_tools(evidence: Evidence) -> list[SdkMcpTool]:
         text = (args.get("text") or "").strip()
         if text:
             links = find_links(text)
+            evidence.remember_links(links)
         elif evidence.kind == "screenshot":
             return _error("This is a screenshot. Pass the web addresses you can read in it as 'text'.")
         else:
@@ -136,6 +150,89 @@ def build_tools(evidence: Evidence) -> list[SdkMcpTool]:
         for number, picture in enumerate(evidence.pictures, 1):
             for code in read_codes(picture):
                 codes.append({"picture": number, **code})
+                evidence.remember_text(code["text"])
         return _ok({"pictures_checked": len(evidence.pictures), "codes_found": len(codes), "codes": codes})
 
-    return [parse_email, extract_links, lookalike_check, phone_info, decode_qr]
+    def _normalize(kind: str, value: str) -> tuple[str | None, str | None]:
+        """(normalized value, None) if it may be looked up, else (None, reason)."""
+        if kind == "link":
+            host = host_of(value)
+            if not host:
+                return None, "No web address found in that text."
+            allowed = host in evidence.known_hosts
+        elif kind == "phone":
+            value = to_e164(value) or ""
+            if not value:
+                return None, "Not a phone number that can be read."
+            allowed = value in evidence.known_phones
+        elif kind == "email":
+            value = value.strip().lower()
+            if not _WHOLE_EMAIL.fullmatch(value):
+                return None, "Not an email address."
+            if value in evidence.private_emails:
+                return None, "That's the recipient's own address. It's never sent to outside services."
+            allowed = value in evidence.known_emails
+        else:  # attachment fingerprint
+            value = value.strip().lower()
+            if not _FINGERPRINT.fullmatch(value):
+                return None, "Pass the attachment's sha256_fingerprint from parse_email."
+            allowed = value in evidence.known_fingerprints
+        if evidence.kind == "screenshot" and kind != "attachment":
+            allowed = True  # everything the agent knows here came from the picture itself
+        return (value, None) if allowed else (None, ONLY_FROM_THE_MESSAGE)
+
+    @tool(
+        "domain_info",
+        "Registration facts for the domain behind a link, web address, or email address from "
+        "the message: when it was registered (very new is a warning sign), by which registrar, "
+        "and whether the registry has switched it off. Asks the official registry, sending only "
+        "the domain. Pass one address per call.",
+        {
+            "type": "object",
+            "properties": {"address": {"type": "string", "description": "A link, web address, or email address."}},
+            "required": ["address"],
+            "additionalProperties": False,
+        },
+        annotations=LOOKUP,
+    )
+    async def domain_info(args: dict[str, Any]) -> dict[str, Any]:
+        address = str(args.get("address") or "").strip()[:500]
+        host = host_of(address)
+        domain = registered_domain(host)
+        if not domain:
+            return _error("No registered domain in that address.")
+        known = {registered_domain(h) for h in evidence.known_hosts}
+        if evidence.kind != "screenshot" and domain not in known:
+            return _error(ONLY_FROM_THE_MESSAGE)
+        async with new_client() as client:
+            return _ok(await domain_facts(client, host))
+
+    @tool(
+        "reputation_check",
+        "Ask outside sources whether something from the message is already reported as "
+        "malicious: a link, a phone number, an email address, or an attachment's fingerprint "
+        "from parse_email. Each source answers separately. A source that doesn't list it is not "
+        "saying it's safe. Links are sent without the part after ? and #. Only items that appear "
+        "in the message are accepted. One item per call.",
+        {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string", "enum": ["link", "phone", "email", "attachment"]},
+                "value": {"type": "string", "description": "The link, number, address, or fingerprint."},
+            },
+            "required": ["kind", "value"],
+            "additionalProperties": False,
+        },
+        annotations=LOOKUP,
+    )
+    async def reputation_check(args: dict[str, Any]) -> dict[str, Any]:
+        kind = str(args.get("kind") or "")
+        if kind not in ("link", "phone", "email", "attachment"):
+            return _error("kind must be link, phone, email, or attachment.")
+        value, reason = _normalize(kind, str(args.get("value") or "")[:2000])
+        if value is None:
+            return _error(reason)
+        async with new_client() as client:
+            return _ok(await check_reputation(client, kind, value))
+
+    return [parse_email, extract_links, lookalike_check, phone_info, decode_qr, domain_info, reputation_check]

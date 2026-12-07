@@ -5,13 +5,16 @@ Everything stays in memory. Nothing from the message is written anywhere (rule 6
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from email.message import EmailMessage
+from email.utils import getaddresses
 from pathlib import Path
 
-from .emailparse import body_and_links, load_email, real_file_type
+from .emailparse import attachments, body_and_links, load_email, real_file_type
 from .images import NotAPicture, clean_copy
 from .links import Link, find_links
+from .phones import find_phones
 
 PICTURE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 MAX_TEXT_CHARS = 30_000  # very long messages are cut, to cap the cost of one check
@@ -27,6 +30,36 @@ class Evidence:
     links: list[Link] = field(default_factory=list)
     email: EmailMessage | None = None
     notes: list[str] = field(default_factory=list)
+    # What the message contains, so lookups to outside services accept only these
+    # (a scam can't trick the agent into sending anything else out).
+    known_hosts: set[str] = field(default_factory=set)
+    known_phones: set[str] = field(default_factory=set)  # standard form, e.g. +18095550147
+    known_emails: set[str] = field(default_factory=set)
+    known_fingerprints: set[str] = field(default_factory=set)
+    # The recipient's own addresses: never sent to any outside service.
+    # (M4: the family's approved sender addresses get added here too.)
+    private_emails: set[str] = field(default_factory=set)
+
+    def remember_links(self, links: list[Link]) -> None:
+        self.known_hosts.update(link.host for link in links)
+
+    def remember_text(self, text: str) -> None:
+        """Note every link, phone number, and email address written in some text."""
+        self.remember_links(find_links(text))
+        self.known_phones.update(find_phones(text))
+        for address in _EMAIL_ADDRESS.findall(text):
+            self._remember_email(address)
+
+    def _remember_email(self, address: str) -> None:
+        address = address.strip().lower()
+        if "@" in address and address not in self.private_emails:
+            self.known_emails.add(address)
+            self.known_hosts.add(address.rsplit("@", 1)[1])
+
+
+_EMAIL_ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_SENDER_HEADERS = ("From", "Reply-To", "Return-Path", "Sender")
+_RECIPIENT_HEADERS = ("To", "Cc", "Bcc", "Delivered-To", "X-Original-To")
 
 
 class CannotCheck(ValueError):
@@ -60,6 +93,19 @@ def _email_pictures(msg: EmailMessage) -> list[bytes]:
     return pictures
 
 
+def _remember_email_contents(evidence: Evidence, msg: EmailMessage) -> None:
+    for header in _RECIPIENT_HEADERS:  # first, so they're never treated as lookup-able
+        for _, address in getaddresses(msg.get_all(header, [])):
+            if "@" in address:
+                evidence.private_emails.add(address.strip().lower())
+    for header in _SENDER_HEADERS:
+        for _, address in getaddresses(msg.get_all(header, [])):
+            evidence._remember_email(address)
+    evidence.remember_links(evidence.links)
+    evidence.remember_text(evidence.text)
+    evidence.known_fingerprints.update(item["sha256_fingerprint"] for item in attachments(msg))
+
+
 def load(path: Path) -> Evidence:
     if not path.is_file():
         raise CannotCheck(f"No file at {path}")
@@ -78,6 +124,7 @@ def load(path: Path) -> Evidence:
         text, links = body_and_links(msg)
         evidence = Evidence(kind="email", source_name=path.name, text=text, links=links, email=msg,
                             pictures=_email_pictures(msg))
+        _remember_email_contents(evidence, msg)
         if evidence.pictures:
             evidence.notes.append(
                 f"The email contains {len(evidence.pictures)} picture(s). They aren't shown to "
@@ -89,4 +136,5 @@ def load(path: Path) -> Evidence:
     text = raw.decode("utf-8", errors="replace")
     evidence = Evidence(kind="text", source_name=path.name, text=text, links=find_links(text))
     _cap(evidence)
+    evidence.remember_text(evidence.text)
     return evidence
