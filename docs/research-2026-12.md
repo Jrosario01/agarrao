@@ -17,7 +17,8 @@ Privacy rule for every lookup: strip the query string and fragment (where person
 | Cloudflare URL Scanner | No | Free-plan scans are public. |
 | PhishTank | No | New sign-ups disabled. |
 | SURBL | Fallback | Free for individuals, needs our own DNS resolver. |
-| Malwarebytes | Not without permission | See below. |
+| Malwarebytes ScamGuard | Yes (owner accepts gray area) | See below. Also checks phone numbers and email addresses. |
+| abuse.ch MalwareBazaar | Yes, for attachments | Look up an attachment's SHA-256 fingerprint in a database of known malware; the file is never opened or uploaded. Same free abuse.ch Auth-Key as URLhaus. Terms and API *to confirm before building*. |
 
 ### Malwarebytes
 
@@ -33,7 +34,7 @@ Sources: developers.google.com/safe-browsing (terms 2025-11-20), spamhaus.com fr
 
 ## 2. Texting channel without registration paperwork (milestone 5)
 
-**Decision 2026-12-07: dropped.** Every option needed paperwork, a paid SIM, or unofficial tools. The channel is email only; family members email screenshots of texts and WhatsApp messages. Notes below are kept in case this is revisited.
+**Decision 2026-12-07: dropped.** Every option needed paperwork, a paid SIM, or unofficial tools. The channel is email only; family members email screenshots of texts and WhatsApp messages, and share WhatsApp voice notes to email (milestone 5). Notes below are kept in case this is revisited.
 
 Owner requirement: no carrier (10DLC), RCS Business, or Meta business registration. MMS is ruled out because picture quality is too poor for screenshots.
 
