@@ -17,7 +17,7 @@ from .brands import FREE_EMAIL
 from .domains import registered_domain, split_host
 from .emailparse import email_facts
 from .intake import Evidence
-from .links import find_links, host_of
+from .links import SHORTENED, find_links, host_of, shorten
 from .lookalike import check_address
 from .net import new_client
 from .phones import phone_facts, to_e164
@@ -91,7 +91,9 @@ def build_tools(evidence: Evidence) -> list[SdkMcpTool]:
             return _error("This is a screenshot. Pass the web addresses you can read in it as 'text'.")
         else:
             links = evidence.links
-        return _ok({"count": len(links), "links": [asdict(link) for link in links]})
+        shown = [{**asdict(link), "url": shorten(link.url), "display_text": shorten(link.display_text)}
+                 for link in links]
+        return _ok({"count": len(links), "links": shown})
 
     @tool(
         "lookalike_check",
@@ -157,9 +159,17 @@ def build_tools(evidence: Evidence) -> list[SdkMcpTool]:
                 evidence.remember_text(code["text"])
         return _ok({"pictures_checked": len(evidence.pictures), "codes_found": len(codes), "codes": codes})
 
+    def _full_link(value: str) -> str:
+        """A link the agent read in shortened form -> the full link from the message."""
+        if SHORTENED not in value:
+            return value
+        start = value.split(SHORTENED, 1)[0]
+        return next((link.url for link in evidence.links if link.url.startswith(start)), start)
+
     def _normalize(kind: str, value: str) -> tuple[str | None, str | None]:
         """(normalized value, None) if it may be looked up, else (None, reason)."""
         if kind == "link":
+            value = _full_link(value)
             host = host_of(value)
             if not host:
                 return None, "No web address found in that text."

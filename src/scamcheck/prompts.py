@@ -7,6 +7,7 @@ import re
 from typing import Any
 
 from .intake import Evidence
+from .links import shorten_long_strings
 
 LANGUAGE_NAMES = {"en": "English", "es": "Spanish"}
 
@@ -77,6 +78,12 @@ In "evidence", list every finding with the tool that produced it, or "message co
 _CLOSING_TAG = re.compile(r"</\s*message_evidence", re.IGNORECASE)
 
 
+def for_reading(text: str) -> str:
+    """Very long links shortened and runs of empty lines collapsed: the same message in
+    far fewer words, so each check costs less."""
+    return re.sub(r"\n\s*\n(\s*\n)+", "\n\n", shorten_long_strings(text))
+
+
 def _defuse(text: str) -> str:
     """Stop the message from closing the evidence box early with its own closing tag."""
     return _CLOSING_TAG.sub("</message_evidence_text_inside_message", text)
@@ -107,4 +114,4 @@ def user_content(evidence: Evidence, language: str) -> list[dict[str, Any]]:
         blocks.append({"type": "text", "text": closing})
         return blocks
 
-    return [{"type": "text", "text": intro + opening + _defuse(evidence.text) + closing}]
+    return [{"type": "text", "text": intro + opening + _defuse(for_reading(evidence.text)) + closing}]

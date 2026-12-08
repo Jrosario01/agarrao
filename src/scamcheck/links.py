@@ -36,6 +36,24 @@ class Link:
     flags: list[str] = field(default_factory=list)
 
 
+KEEP_OF_LONG = 160  # characters kept of a very long link or code
+SHORTENED = "…["  # marks a shortened link: "https://x.example.com/c?upn=abc…[1,050 more characters]"
+_VERY_LONG = re.compile(r"\S{200,}")
+
+
+def shorten(token: str) -> str:
+    """A very long link or code, shortened for the agent to read. Newsletters' tracking
+    links run to 1,000+ characters of random code; the start is kept, where the site and
+    any hidden redirect sit. The full link stays in memory for the lookups."""
+    if len(token) < 200:
+        return token
+    return f"{token[:KEEP_OF_LONG]}{SHORTENED}{len(token) - KEEP_OF_LONG:,} more characters]"
+
+
+def shorten_long_strings(text: str) -> str:
+    return _VERY_LONG.sub(lambda m: shorten(m.group(0)), text)
+
+
 def host_of(url: str) -> str:
     """The name of the site a link points to, e.g. 'www.example.com'."""
     if "://" not in url:
