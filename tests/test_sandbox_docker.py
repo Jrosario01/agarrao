@@ -54,7 +54,7 @@ def test_chromes_own_sandbox_is_on():
     report = asyncio.run(sandbox.run("sandbox_report", "", network=NETWORK))
     assert report["processes_with_no_sandbox_flag"] == 0
     assert report["renderers"], "no page process found"
-    assert all(r["own_pid_namespace"] and r["extra_syscall_filters"] for r in report["renderers"])
+    assert all(r["own_namespaces"] and r["extra_syscall_filters"] is not False for r in report["renderers"])
 
 
 def test_fake_login_page():

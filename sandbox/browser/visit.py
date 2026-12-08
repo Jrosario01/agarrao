@@ -122,18 +122,23 @@ async def sandbox_report() -> dict:
 
     from playwright.async_api import async_playwright
 
-    def namespaces(pid: str) -> dict:
-        found = {}
+    def namespace(pid: str, kind: str) -> str:
+        try:
+            return os.readlink(f"/proc/{pid}/ns/{kind}")
+        except OSError:
+            return "unreadable"
+
+    def syscall_filters(pid: str) -> int | None:
         for line in open(f"/proc/{pid}/status"):
-            if line.startswith(("NSpid:", "Seccomp_filters:")):
-                key, value = line.split(":", 1)
-                found[key] = value.split()
-        return found
+            if line.startswith("Seccomp_filters:"):
+                return int(line.split()[1])
+        return None  # not reported (gVisor's stand-in kernel doesn't)
 
     async with async_playwright() as p:
         browser = await launch(p)
         page = await browser.new_page()
         await page.goto("about:blank")
+        mine = {kind: namespace("self", kind) for kind in ("pid", "user", "net")}
         renderers, unsandboxed = [], 0
         for pid in filter(str.isdigit, os.listdir("/proc")):
             try:  # Chrome rewrites its helpers' command lines into one string, so search the text
@@ -144,10 +149,12 @@ async def sandbox_report() -> dict:
                 continue
             unsandboxed += b"--no-sandbox " in command
             if b"--type=renderer" in command:
-                info = namespaces(pid)
+                filters = syscall_filters(pid)
                 renderers.append({
-                    "own_pid_namespace": len(info.get("NSpid", [])) > 1,
-                    "extra_syscall_filters": int((info.get("Seccomp_filters") or ["0"])[0]) > 1,
+                    # a page process in its own process, user and network spaces
+                    "own_namespaces": all(namespace(pid, kind) not in (mine[kind], "unreadable") for kind in mine),
+                    # Chrome's extra syscall filter on top of Docker's (None: not reported)
+                    "extra_syscall_filters": None if filters is None else filters > 1,
                 })
         await browser.close()
     return {"renderers": renderers, "processes_with_no_sandbox_flag": unsandboxed}

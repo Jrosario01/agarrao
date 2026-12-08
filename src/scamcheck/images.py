@@ -1,7 +1,8 @@
 """Rule 4's exception for pictures: confirm it's a real picture, then redraw a clean copy.
 
 The work happens only in the sealed picture box (sandbox/pictures/): a throwaway container
-with no network, no access to any files, and the powerless `nobody` user. This computer
+with no network, no access to any files, and the powerless `nobody` user, running on
+gVisor's stand-in kernel instead of this computer's. This computer
 never decodes a picture from outside: it passes the raw bytes in and checks what comes back
 with plain byte checks (PNG signature and size), not a picture library. QR-style codes are
 read in the same box, from the clean copy.
@@ -20,6 +21,11 @@ import subprocess
 from dataclasses import dataclass, field
 
 BOX_IMAGE = "scamcheck-pictures:1"
+# gVisor: a stand-in Linux kernel between the box and the real one, so a picture-decoder
+# exploit can't reach this computer's kernel. Registered with Docker by the owner (see
+# CLAUDE.md). If it's missing, the box refuses to run (no quiet fallback). With the box's
+# `--network none`, gVisor's "host network" mode has nothing to reach: only its own loopback.
+GVISOR_RUNTIME = "runsc-hostnet"
 MAX_FILE_BYTES = 15 * 1024 * 1024  # 15 MB, same limit as inside the box
 MAX_SIDE = 1568  # longest side of a clean copy (set inside the box)
 MAX_PICTURES_PER_JOB = 20
@@ -47,6 +53,7 @@ class CleanPicture:
 def box_args(name: str) -> list[str]:
     return [
         "docker", "run", "--rm", "-i", "--name", name,
+        "--runtime", GVISOR_RUNTIME,
         "--network", "none",  # no network at all
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
         "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m",

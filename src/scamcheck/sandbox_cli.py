@@ -106,6 +106,27 @@ def browser_age_line() -> tuple[bool, str]:
     return True, f"browser release is {age} days old (update after {BROWSER_MAX_AGE_DAYS})"
 
 
+GVISOR = Path("/opt/gvisor/runsc")
+GVISOR_MAX_AGE_DAYS = 90
+
+
+def gvisor_line() -> tuple[bool, str]:
+    """Is gVisor registered with Docker, and how old is its release?"""
+    from datetime import datetime
+    runtimes = docker("info", "--format", "{{range $k, $v := .Runtimes}}{{$k}} {{end}}").stdout.split()
+    if "runsc-hostnet" not in runtimes:
+        return False, "gVisor isn't registered with Docker: pictures can't be checked (see CLAUDE.md)"
+    try:
+        version = subprocess.run([str(GVISOR), "--version"], capture_output=True, text=True, timeout=10).stdout
+        released = datetime.strptime(version.split("release-")[1][:8], "%Y%m%d")
+    except (OSError, IndexError, ValueError, subprocess.TimeoutExpired):
+        return False, "gVisor's version couldn't be read"
+    age = (datetime.now() - released).days
+    if age > GVISOR_MAX_AGE_DAYS:
+        return False, f"gVisor release is {age} days old: ask Claude to update it"
+    return True, f"gVisor release is {age} days old (update after {GVISOR_MAX_AGE_DAYS})"
+
+
 def up() -> None:
     load_dotenv(PROJECT_ROOT / ".env")
     key = os.environ.get(KEY_NAME, "").strip()
@@ -133,8 +154,8 @@ def status() -> None:
                   if "Public IP address is" in line and "(" in line]
         if places:
             print("Current VPN server location:", places[-1])
-    fresh, line = browser_age_line()
-    print(("Browser: " if fresh else "WARNING: ") + line)
+    for fresh, line in (browser_age_line(), gvisor_line()):
+        print(("OK: " if fresh else "WARNING: ") + line)
 
 
 # --- check ---------------------------------------------------------------------------
@@ -149,6 +170,8 @@ def attempt(target):
             return "resolved " + ",".join(sorted({i[4][0] for i in socket.getaddrinfo(host, None)}))
         socket.create_connection((host, port), timeout=4).close()
         return "connected"
+    except socket.gaierror as error:
+        return f"gaierror {error.errno}"  # -2: no such name, -3: lookup failed for now
     except Exception as error:
         return type(error).__name__
 with ThreadPoolExecutor(16) as pool:  # all at once: blocked attempts wait out their time limit
@@ -177,6 +200,13 @@ def probe(network: str, targets: list[tuple[str, str, int]]) -> list[str]:
         return json.loads(out)
     except ValueError:
         return ["probe failed"] * len(targets)
+
+
+def fresh_names() -> list[tuple[str, str, int]]:
+    """Two never-seen names (so no remembered answer) at two independent services, both
+    answering 1.1.1.1. One answering proves lookups work; neither may answer with the tunnel cut."""
+    return [("dns", f"x{secrets.token_hex(4)}.1.1.1.1.nip.io", 0),
+            ("dns", f"x{secrets.token_hex(4)}.1-1-1-1.sslip.io", 0)]
 
 
 def host_addresses() -> tuple[str, str]:
@@ -228,11 +258,24 @@ def check() -> None:
     inner = asyncio.run(sandbox.run("sandbox_report", ""))
     renderers = inner.get("renderers") or []
     report.line(bool(renderers) and inner.get("processes_with_no_sandbox_flag") == 0
-                and all(r.get("own_pid_namespace") and r.get("extra_syscall_filters") for r in renderers),
+                and all(r.get("own_namespaces") and r.get("extra_syscall_filters") is not False for r in renderers),
                 "each website runs locked in its own cell (Chrome's sandbox is on)")
 
     fresh, line = browser_age_line()
     report.line(fresh, "the browser is up to date", line)
+
+    print("   The sealed picture box")
+    from . import images
+    args = images.box_args("scamcheck-pictures-check")
+    image = args.pop()
+    probe_box = ("import os, socket\nprint(os.uname().release)\ntry:\n socket.create_connection(('1.1.1.1', 443), timeout=3)\n"
+                 " print('connected')\nexcept OSError:\n print('no network')")
+    out = subprocess.run([*args, "--entrypoint", "python3", image, "-c", probe_box], capture_output=True, text=True,
+                         timeout=60).stdout.split()
+    report.line(bool(out) and "gvisor" in out[0], "pictures are decoded on gVisor's stand-in kernel", out[0] if out else "box didn't run")
+    report.line(out[-1:] == ["network"], "the picture box has no network", " ".join(out[1:]) or "box didn't run")
+    fresh, line = gvisor_line()
+    report.line(fresh, "gVisor is installed and up to date", line)
 
     print("2. The page sees the VPN's address, not the home one")
     seen = asyncio.run(sandbox.run("visit", IP_ECHO))
@@ -248,10 +291,9 @@ def check() -> None:
     print("3. The browser can't reach this computer, the home network, or the gateway's own services")
     router, lan_ip = host_addresses()
     host_port = open_host_port()
-    fresh_name = f"x{secrets.token_hex(4)}.1.1.1.1.nip.io"  # never looked up before: no remembered answer
     targets = [
         ("tcp", "1.1.1.1", 443),  # controls: the internet and name lookups work, through the VPN
-        ("dns", fresh_name, 0),
+        *fresh_names(),
         ("tcp", router, 80), ("tcp", router, 443),
         ("tcp", lan_ip, host_port), ("tcp", "172.17.0.1", host_port),
         ("tcp", "127.0.0.1", 8000), ("tcp", "127.0.0.1", 9999), ("tcp", "::1", 8000),
@@ -261,8 +303,9 @@ def check() -> None:
     drops_before = browser_drops()
     results = probe(network, targets)
     report.line(results[0] == "connected", "control: the internet is reachable through the VPN", results[0])
-    report.line(results[1] == "resolved 1.1.1.1", "control: a new public name can be looked up", results[1])
-    del results[1], targets[1]
+    report.line("resolved 1.1.1.1" in results[1:3], "control: a new public name can be looked up",
+                ", ".join(results[1:3]))
+    del results[1:3], targets[1:3]
     labels = ["home router (web page)", "home router (secure web page)", "this computer, on the home network",
               "this computer, through Docker", "the gateway's control service", "the gateway's health service",
               "the gateway's control service (IPv6)", "cloud metadata address", "the VPN provider's internal address"]
@@ -283,11 +326,11 @@ def check() -> None:
     cut = ["-t", "mangle", "-I", "OUTPUT", "1", "-o", "eth0", "-p", "udp", "--dport", "51820", "-j", "DROP"]
     docker("exec", sandbox.VPN_CONTAINER, "iptables", *cut)
     docker("exec", sandbox.VPN_CONTAINER, "ip", "link", "set", "tun0", "down")
-    results = probe(network, [("tcp", "1.1.1.1", 443), ("tcp", "1.1.1.1", 80), ("tcp", "9.9.9.9", 53),
-                              ("dns", f"x{secrets.token_hex(4)}.1.1.1.1.nip.io", 0)])
+    results = probe(network, [("tcp", "1.1.1.1", 443), ("tcp", "1.1.1.1", 80), ("tcp", "9.9.9.9", 53), *fresh_names()])
     report.line(all(r != "connected" for r in results[:3]), "tunnel cut: no connection to the internet",
                 ", ".join(results[:3]))
-    report.line(not results[3].startswith("resolved"), "tunnel cut: no address lookups", results[3])
+    report.line(not any(r.startswith("resolved") for r in results[3:]), "tunnel cut: no address lookups",
+                ", ".join(results[3:]))
     docker("restart", sandbox.VPN_CONTAINER)  # starts clean, without the cut
     restored = wait_healthy(sandbox.VPN_CONTAINER)
     report.line(restored == "true healthy", "the gateway came back on its own after a restart", restored)

@@ -43,3 +43,11 @@ def test_box_has_no_network():
     out = subprocess.run([*args, "--entrypoint", "python3", image, "-c", probe], capture_output=True, text=True,
                          timeout=60).stdout
     assert out.startswith("blocked")
+
+
+def test_box_runs_on_gvisor_not_this_computers_kernel():
+    args = images.box_args("scamcheck-pictures-kerneltest")
+    image = args.pop()
+    out = subprocess.run([*args, "--entrypoint", "python3", image, "-c", "import os; print(os.uname().release)"],
+                         capture_output=True, text=True, timeout=60).stdout
+    assert "gvisor" in out

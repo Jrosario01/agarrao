@@ -75,7 +75,7 @@ def test_this_computer_never_decodes_pictures():
 def test_box_restrictions():
     args = images.box_args("scamcheck-pictures-x")
     joined = " ".join(args)
-    for needed in ("--rm", "--network none", "--cap-drop ALL", "no-new-privileges", "--read-only",
+    for needed in ("--rm", "--runtime runsc-hostnet", "--network none", "--cap-drop ALL", "no-new-privileges", "--read-only",
                    "--memory 768m", "--pids-limit", "--user 65534:65534", "--ulimit core=0"):
         assert needed in joined, needed
     assert "-v" not in args and "--volume" not in joined and "--privileged" not in joined
