@@ -1,6 +1,7 @@
 """`sandbox up | down | status | check`: the VPN gateway the throwaway browser hides behind.
 
-- up:     start the VPN gateway (Proton VPN over WireGuard, in the Gluetun container)
+- up:     start the VPN gateway (Proton VPN over WireGuard, in the Gluetun container); it then
+          starts by itself whenever the computer starts, until `down`
 - down:   stop it (links can't be opened while it's down)
 - status: is it running and healthy?
 - check:  prove the M2 safety conditions, live. Safe to run any time; about a minute.
@@ -38,6 +39,9 @@ IP_ECHO = "https://api.ipify.org/"
 def gateway_args(name: str) -> list[str]:
     return [
         "docker", "run", "-d", "--name", name,
+        # Comes back by itself after a restart of the computer (Docker starts at boot) or a
+        # crash. `sandbox down` removes the container, so it then stays off.
+        "--restart", "unless-stopped",
         "--cap-add", "NET_ADMIN", "--device", "/dev/net/tun:/dev/net/tun",
         "-e", "VPN_SERVICE_PROVIDER=protonvpn", "-e", "VPN_TYPE=wireguard",
         "-e", KEY_NAME,  # value taken from this program's environment, not written here
@@ -91,6 +95,14 @@ def down() -> None:
 def status() -> None:
     ready = asyncio.run(sandbox.vpn_ready())
     print("VPN gateway:", "running and healthy" if ready else "not running (start it with: uv run sandbox up)")
+    if ready:
+        policy = docker("inspect", "-f", "{{.HostConfig.RestartPolicy.Name}}", sandbox.VPN_CONTAINER).stdout.strip()
+        print("Starts by itself after a restart:", "yes" if policy == "unless-stopped" else "no (run: uv run sandbox up)")
+        log = docker("logs", sandbox.VPN_CONTAINER).stderr + docker("logs", sandbox.VPN_CONTAINER).stdout
+        places = [line.split("(", 1)[1].split(" - source")[0] for line in log.splitlines()
+                  if "Public IP address is" in line and "(" in line]
+        if places:
+            print("Current VPN server location:", places[-1])
 
 
 # --- check ---------------------------------------------------------------------------
