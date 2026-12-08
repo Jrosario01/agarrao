@@ -25,7 +25,7 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 
-from . import sandbox
+from . import images, sandbox
 from .net import USER_AGENT
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -137,7 +137,7 @@ def gvisor_line() -> tuple[bool, str]:
     """Is gVisor registered with Docker, and how old is its release?"""
     from datetime import datetime
     runtimes = docker("info", "--format", "{{range $k, $v := .Runtimes}}{{$k}} {{end}}").stdout.split()
-    if "runsc-hostnet" not in runtimes:
+    if images.GVISOR_RUNTIME not in runtimes:
         return False, "gVisor isn't registered with Docker: pictures can't be checked (see CLAUDE.md)"
     try:
         version = subprocess.run([str(GVISOR), "--version"], capture_output=True, text=True, timeout=10).stdout
@@ -310,7 +310,6 @@ def check() -> None:
     report.line(fresh, "the browser is up to date", line)
 
     print("   The sealed picture box")
-    from . import images
     args = images.box_args("scamcheck-pictures-check")
     image = args.pop()
     probe_box = ("import os, socket\nprint(os.uname().release)\ntry:\n socket.create_connection(('1.1.1.1', 443), timeout=3)\n"

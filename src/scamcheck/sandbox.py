@@ -5,7 +5,7 @@ a placeholder container on the browser network (no address on this computer, no 
 whose only route is wired to the VPN gateway. The gateway's firewall lets the room reach
 only the internet through the tunnel and the gateway's own DNS (which refuses names that
 point to private addresses); with the tunnel down there's no way out at all. The browser
-runs in that room on gVisor's stand-in kernel, reads back short facts and a screenshot,
+runs in that room on gVisor's stand-in kernel (which also handles its networking), reads back short facts and a screenshot,
 and the room and browser are deleted after every job.
 
 Container restrictions: no extra privileges, read-only files except two small scratch
@@ -99,10 +99,13 @@ def plain_error(raw: Any) -> str:
     return next((plain for marker, plain in _ERRORS if marker in raw), "the page couldn't be opened")
 
 
-def container_args(name: str, network: str, *, gateway_dns: bool = False) -> list[str]:
+def container_args(name: str, network: str, *, gateway_dns: bool = False,
+                   hosts: dict[str, str] | None = None) -> list[str]:
     """The throwaway browser's container. `gateway_dns`: in a private room, look names up only
-    at the VPN gateway (the tests' practice network uses Docker's own names instead)."""
+    at the VPN gateway. `hosts`: fixed names for the tests' practice network (gVisor handles
+    networking itself, so Docker's own name service isn't reachable from inside)."""
     dns = ["--mount", f"type=bind,src={RESOLV_CONF},dst=/etc/resolv.conf,readonly"] if gateway_dns else []
+    dns += [arg for name_, ip in (hosts or {}).items() for arg in ("--add-host", f"{name_}:{ip}")]
     return [
         "docker", "run", "--rm", "-i", "--name", name,
         "--runtime", BROWSER_RUNTIME,
@@ -170,21 +173,22 @@ async def private_room():
         await _docker("rm", "-f", room)
 
 
-async def run(action: str, url: str, *, network: str | None = None) -> dict:
-    """One job in a fresh container, in its own private room. `network` is only set by tests."""
+async def run(action: str, url: str, *, network: str | None = None, hosts: dict[str, str] | None = None) -> dict:
+    """One job in a fresh container, in its own private room. `network`/`hosts`: tests only."""
     if network is not None:
-        return await _run_in(action, url, network, gateway_dns=False)
+        return await _run_in(action, url, network, gateway_dns=False, hosts=hosts)
     if not await vpn_ready():
         raise SandboxUnavailable("The VPN gateway isn't running, so links can't be opened safely.")
     async with private_room() as room:
         return await _run_in(action, url, room, gateway_dns=True)
 
 
-async def _run_in(action: str, url: str, network: str, *, gateway_dns: bool) -> dict:
+async def _run_in(action: str, url: str, network: str, *, gateway_dns: bool,
+                  hosts: dict[str, str] | None = None) -> dict:
     name = f"scamcheck-visit-{secrets.token_hex(6)}"
     timeout = VISIT_TIMEOUT_S if action == "visit" else EXPAND_TIMEOUT_S
     process = await asyncio.create_subprocess_exec(
-        *container_args(name, network, gateway_dns=gateway_dns),
+        *container_args(name, network, gateway_dns=gateway_dns, hosts=hosts),
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
         # The link goes in on stdin, not the command line, so it never shows in process lists.

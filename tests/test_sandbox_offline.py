@@ -18,7 +18,7 @@ def jpeg():
 def test_container_restrictions():
     args = container_args("scamcheck-visit-x", "container:scamcheck-room-x", gateway_dns=True)
     joined = " ".join(args)
-    assert f"--runtime {sandbox.BROWSER_RUNTIME}" in joined and sandbox.BROWSER_RUNTIME == "runsc-hostnet"
+    assert f"--runtime {sandbox.BROWSER_RUNTIME}" in joined and sandbox.BROWSER_RUNTIME == "runsc"
     # the one host file it sees: the address-book setting (read-only), nothing else
     assert f"type=bind,src={sandbox.RESOLV_CONF},dst=/etc/resolv.conf,readonly" in joined
     assert joined.count("--mount") == 1 and "gateway" not in sandbox.RESOLV_CONF.read_text().lower()

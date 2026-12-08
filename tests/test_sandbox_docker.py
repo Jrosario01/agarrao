@@ -11,6 +11,8 @@ from scamcheck import sandbox
 
 pytestmark = pytest.mark.sandbox
 NETWORK = "scamcheck-test"
+SUBNET, SERVER_IP = "10.250.99.0/24", "10.250.99.10"
+HOSTS = {"phish.test": SERVER_IP, "collect.test": SERVER_IP}
 SERVER = "scamcheck-test-pages"
 FIXTURES = Path(__file__).parent / "sandbox_fixtures"
 BASE = "http://phish.test:8080"
@@ -24,8 +26,8 @@ def docker(*args, check=True):
 def practice_pages():
     docker("rm", "-f", SERVER, check=False)
     docker("network", "rm", NETWORK, check=False)
-    docker("network", "create", "--internal", NETWORK)  # --internal: no way out to the internet
-    docker("run", "-d", "--name", SERVER, "--network", NETWORK,
+    docker("network", "create", "--internal", "--subnet", SUBNET, NETWORK)  # --internal: no way out to the internet
+    docker("run", "-d", "--name", SERVER, "--network", NETWORK, "--ip", SERVER_IP,
            "--network-alias", "phish.test", "--network-alias", "collect.test",
            "-v", f"{FIXTURES}:/srv:ro", "--user", "pwuser",
            "mcr.microsoft.com/playwright/python:v1.65.3-noble", "python3", "/srv/server.py")
@@ -42,16 +44,16 @@ def practice_pages():
 
 def visit(path_or_url):
     url = path_or_url if "://" in path_or_url else BASE + path_or_url
-    return sandbox.clean_visit(asyncio.run(sandbox.run("visit", url, network=NETWORK)))
+    return sandbox.clean_visit(asyncio.run(sandbox.run("visit", url, network=NETWORK, hosts=HOSTS)))
 
 
 def expand(path_or_url):
     url = path_or_url if "://" in path_or_url else BASE + path_or_url
-    return sandbox.clean_expand(asyncio.run(sandbox.run("expand", url, network=NETWORK)))
+    return sandbox.clean_expand(asyncio.run(sandbox.run("expand", url, network=NETWORK, hosts=HOSTS)))
 
 
 def test_chromes_own_sandbox_is_on():
-    report = asyncio.run(sandbox.run("sandbox_report", "", network=NETWORK))
+    report = asyncio.run(sandbox.run("sandbox_report", "", network=NETWORK, hosts=HOSTS))
     assert report["processes_with_no_sandbox_flag"] == 0
     assert report["renderers"], "no page process found"
     assert all(r["own_namespaces"] and r["extra_syscall_filters"] is not False for r in report["renderers"])
