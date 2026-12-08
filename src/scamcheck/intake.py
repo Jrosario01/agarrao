@@ -43,6 +43,12 @@ class Evidence:
     credits: set[str] = field(default_factory=set)
     # Web searches made for this check (capped), and their cost from Exa's free credit.
     web_searches: int = 0
+    # M2: links reached through the message's own links (redirects, form targets), the
+    # sealed browser's visits, and landing-page screenshots for the owner's report.
+    derived_links: list[str] = field(default_factory=list)
+    visits: int = 0
+    expands: int = 0
+    page_screenshots: list[bytes] = field(default_factory=list)
     search_cost: float = 0.0
 
     def remember_links(self, links: list[Link]) -> None:

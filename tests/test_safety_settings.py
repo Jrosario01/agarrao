@@ -14,7 +14,7 @@ from scamcheck.verdict import VERDICT_SCHEMA
 
 SAMPLES = Path(__file__).resolve().parents[1] / "samples"
 PLANNED_TOOLS = ["parse_email", "extract_links", "lookalike_check", "phone_info", "decode_qr",
-                 "domain_info", "reputation_check", "search_reports"]
+                 "domain_info", "reputation_check", "search_reports", "expand_link", "visit_page"]
 
 
 def test_only_the_planned_tools_exist():

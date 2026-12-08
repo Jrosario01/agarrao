@@ -1,0 +1,18 @@
+iptables -I OUTPUT 1 -m owner --uid-owner 1001 -o lo -p udp --dport 53 -j ACCEPT
+iptables -I OUTPUT 2 -m owner --uid-owner 1001 -o lo -p tcp --dport 53 -j ACCEPT
+iptables -I OUTPUT 3 -m owner --uid-owner 1001 -o lo -j REJECT
+iptables -I OUTPUT 4 -m owner --uid-owner 1001 -d 0.0.0.0/8 -j REJECT
+iptables -I OUTPUT 5 -m owner --uid-owner 1001 -d 10.0.0.0/8 -j REJECT
+iptables -I OUTPUT 6 -m owner --uid-owner 1001 -d 100.64.0.0/10 -j REJECT
+iptables -I OUTPUT 7 -m owner --uid-owner 1001 -d 127.0.0.0/8 -j REJECT
+iptables -I OUTPUT 8 -m owner --uid-owner 1001 -d 169.254.0.0/16 -j REJECT
+iptables -I OUTPUT 9 -m owner --uid-owner 1001 -d 172.16.0.0/12 -j REJECT
+iptables -I OUTPUT 10 -m owner --uid-owner 1001 -d 192.168.0.0/16 -j REJECT
+iptables -I OUTPUT 11 -m owner --uid-owner 1001 -d 198.18.0.0/15 -j REJECT
+iptables -I OUTPUT 12 -m owner --uid-owner 1001 -d 224.0.0.0/3 -j REJECT
+ip6tables -I OUTPUT 1 -m owner --uid-owner 1001 -o lo -p udp --dport 53 -j ACCEPT
+ip6tables -I OUTPUT 2 -m owner --uid-owner 1001 -o lo -p tcp --dport 53 -j ACCEPT
+ip6tables -I OUTPUT 3 -m owner --uid-owner 1001 -o lo -j REJECT
+ip6tables -I OUTPUT 4 -m owner --uid-owner 1001 -d fc00::/7 -j REJECT
+ip6tables -I OUTPUT 5 -m owner --uid-owner 1001 -d fe80::/10 -j REJECT
+ip6tables -I OUTPUT 6 -m owner --uid-owner 1001 -d ::ffff:0:0/96 -j REJECT

@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -16,6 +17,25 @@ from .prompts import LANGUAGE_NAMES
 from .verdict import FALLBACK_REPLIES, add_credits, check_family_reply, incomplete_verdict, render_report
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def save_page_screenshots(pictures: list[bytes]) -> list[str]:
+    """Landing-page screenshots for the owner's report (plan, M2).
+
+    A scam page can show the person's own email pre-filled, so they're treated as private:
+    a folder only the owner can open (mkdtemp makes it that way), in /tmp, which lives in
+    memory on this computer and is wiped on restart. Never logged.
+    """
+    if not pictures:
+        return []
+    folder = Path(tempfile.mkdtemp(prefix="scamcheck-pages-"))
+    paths = []
+    for number, picture in enumerate(pictures, 1):
+        path = folder / f"page-{number}.png"
+        path.write_bytes(picture)
+        path.chmod(0o600)
+        paths.append(str(path))
+    return paths
 
 
 def main() -> None:
@@ -59,6 +79,8 @@ def main() -> None:
             run["reply_check"] = "passed"
         run["credits"] = add_credits(verdict, evidence.credits, args.lang)
     run["web_searches"], run["search_cost"] = evidence.web_searches, evidence.search_cost
+    run["visits"], run["expands"] = evidence.visits, evidence.expands
+    run["page_screenshots"] = save_page_screenshots(evidence.page_screenshots)
 
     print(f"=== Reply for the family ({LANGUAGE_NAMES[args.lang]}) ===")
     print(verdict["family_reply"])

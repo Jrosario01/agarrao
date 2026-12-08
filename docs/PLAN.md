@@ -89,7 +89,7 @@ One structured result per investigation:
 
 - **Language:** Python.
 - **Agent toolkit:** Claude Agent SDK (`claude_agent_sdk`). Custom tools are defined with the `@tool` decorator and registered through an in-process MCP server. Built-in tools are switched off for this agent. Check the current SDK docs before writing code, because the SDK changes often.
-- **Isolated browser:** Playwright inside a Docker container, with its traffic routed through a free-tier VPN (provider chosen in M2).
+- **Isolated browser:** Playwright inside a Docker container, with its traffic routed through Proton VPN (the owner's existing paid plan, US servers, WireGuard) in the Gluetun container. No added cost.
 - **Storage:** SQLite for verdict records.
 - **Secrets:** environment variables in a `.env` file that is never committed.
 - **Voice notes:** Whisper (open-source speech-to-text), run locally so transcription costs nothing per message. Use a small model size that fits the host's memory.

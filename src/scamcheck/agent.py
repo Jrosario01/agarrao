@@ -24,7 +24,7 @@ MODEL = "claude-opus-5-5"  # real checks
 # Practice runs only (`investigate --practice`): about 40 times cheaper, weaker judgment.
 # For checking that things run, never for verdicts the family relies on.
 PRACTICE_MODEL = "claude-haiku-5-5"
-MAX_TURNS = 12
+MAX_TURNS = 16  # M2 added page visits
 MAX_BUDGET_USD = 0.40  # per investigation; the SDK's estimate can overshoot a little
 SERVER_NAME = "scamcheck"
 # The SDK adds this tool itself when output_format is set; it's how the agent hands

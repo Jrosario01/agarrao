@@ -147,6 +147,11 @@ def render_report(verdict: dict, run: dict) -> str:
         *[f"Credit: {credit}" for credit in run.get("credits", [])],
         *([f"Web searches: {run['web_searches']} (Exa, ${run.get('search_cost', 0):.3f} of the free monthly credit)"]
           if run.get("web_searches") else []),
+        *([f"Sealed browser: {run.get('visits', 0)} page visit(s), {run.get('expands', 0)} link-follow(s)"]
+          if run.get("visits") or run.get("expands") else []),
+        *[f"Page screenshot: {path}" for path in run.get("page_screenshots", [])],
+        *(["  (private folder, only you can open it; wiped when the computer restarts)"]
+          if run.get("page_screenshots") else []),
         f"Run: {run['outcome']}, {run['turns']} turns, cost ${run['cost']:.4f}"
         if run["cost"] is not None
         else f"Run: {run['outcome']}, {run['turns']} turns, cost unknown",
