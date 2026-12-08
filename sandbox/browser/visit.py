@@ -7,7 +7,10 @@ Safety here (the container settings and the VPN gateway add more around it):
 - a fresh browser profile each time: no saved logins, cookies, or history
 - downloads refused; pop-ups closed; dialogs dismissed; background workers blocked
 - requests to this machine (127.x, localhost) or to private, local-network, and other
-  non-public addresses are refused before they leave, and counted
+  non-public addresses WRITTEN AS SUCH are refused before they leave, and counted. This is a
+  first layer only: a public-looking name can point to a private address (or switch to one
+  after the first lookup, "DNS rebinding"). The real block is the VPN gateway: its DNS
+  refuses private answers and its firewall drops traffic to private ranges.
 - hard time limits
 Page content is untrusted: it's returned as short facts and a screenshot, never run on the host.
 """

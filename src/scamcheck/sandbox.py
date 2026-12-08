@@ -7,8 +7,9 @@ screenshot. The container is deleted after every visit.
 
 Container restrictions: no extra privileges, read-only files except two small scratch
 areas wiped with the container, memory/process/CPU limits, a non-admin user, a hard
-time limit. The browser inside refuses local and private addresses (sandbox/browser/visit.py),
-and the VPN gateway's firewall blocks them too.
+time limit. The browser inside refuses local and private addresses written as such
+(sandbox/browser/visit.py); names that point to them are stopped by the VPN gateway (its DNS
+refuses private answers; its firewall drops private ranges).
 Page content is untrusted. Only short, cleaned facts come back; the screenshot is
 confirmed to be a real picture and redrawn, like family pictures (rule 4).
 """
