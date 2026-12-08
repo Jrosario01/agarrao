@@ -49,3 +49,60 @@ def test_email_pictures_are_cleaned_and_fakes_skipped(tmp_path):
     assert len(evidence.pictures) == 1
     assert Image.open(BytesIO(evidence.pictures[0])).format == "PNG"
     assert any("decode_qr" in note for note in evidence.notes)
+
+
+# --- the sealed picture box -----------------------------------------------------------
+
+import ast
+import base64
+import struct
+from pathlib import Path
+
+from scamcheck import images
+
+
+def test_this_computer_never_decodes_pictures():
+    """Only the picture box may load a picture library (rule 4)."""
+    source = Path(images.__file__).parent
+    for module in source.glob("*.py"):
+        for node in ast.walk(ast.parse(module.read_text())):
+            names = ([a.name for a in node.names] if isinstance(node, ast.Import)
+                     else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+            for name in names:
+                assert not name.split(".")[0] in ("PIL", "zxingcpp", "cv2"), f"{module.name} imports {name}"
+
+
+def test_box_restrictions():
+    args = images.box_args("scamcheck-pictures-x")
+    joined = " ".join(args)
+    for needed in ("--rm", "--network none", "--cap-drop ALL", "no-new-privileges", "--read-only",
+                   "--memory 768m", "--pids-limit", "--user 65534:65534", "--ulimit core=0"):
+        assert needed in joined, needed
+    assert "-v" not in args and "--volume" not in joined and "--privileged" not in joined
+    assert args[-1] == images.BOX_IMAGE
+
+
+def png_header(width, height):
+    return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", width, height) + b"\x08\x02\x00\x00\x00"
+
+
+def test_box_answers_are_checked_without_decoding(monkeypatch):
+    answers = [
+        {"ok": True, "png": base64.b64encode(png_header(100, 80)).decode(), "codes": [{"type": "QRCode", "text": "hi"}, "junk"]},
+        {"ok": True, "png": base64.b64encode(b"GIF89a not a png").decode()},
+        {"ok": True, "png": base64.b64encode(png_header(5000, 10)).decode()},  # bigger than the box ever makes
+        {"ok": False, "error": "not a readable picture (OSError)"},
+        "junk",
+    ]
+    monkeypatch.setattr(images, "_run_box", lambda request: {"results": answers})
+    results = images.clean_many([b"a", b"b", b"c", b"d", b"e", b"f"], read_codes=True)
+    assert isinstance(results[0], images.CleanPicture) and results[0].codes == [{"type": "QRCode", "text": "hi"}]
+    assert all(isinstance(r, images.NotAPicture) for r in results[1:])
+    assert "no answer" in str(results[5])
+
+
+def test_too_large_files_never_reach_the_box(monkeypatch):
+    sent = []
+    monkeypatch.setattr(images, "_run_box", lambda request: sent.append(request) or {"results": []})
+    result = images.clean_many([b"x" * (images.MAX_FILE_BYTES + 1)])
+    assert sent == [] and isinstance(result[0], images.NotAPicture)

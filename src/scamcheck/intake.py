@@ -12,13 +12,15 @@ from email.utils import getaddresses
 from pathlib import Path
 
 from .emailparse import attachments, body_and_links, load_email, real_file_type
-from .images import NotAPicture, clean_copy
+from .images import CleanPicture, NotAPicture, PictureBoxUnavailable, clean_many, clean_one
 from .links import Link, find_links
 from .phones import find_phones
 
 PICTURE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 MAX_TEXT_CHARS = 30_000  # very long messages are cut, to cap the cost of one check
 MAX_EMAIL_PICTURES = 10
+PICTURE_BOX_MISSING = ("The picture checker isn't available. Is Docker running? Build it with: "
+                       "docker build -t scamcheck-pictures:1 sandbox/pictures")
 
 
 @dataclass
@@ -27,6 +29,7 @@ class Evidence:
     source_name: str
     text: str = ""
     pictures: list[bytes] = field(default_factory=list)  # clean PNG copies only
+    picture_codes: list[list[dict]] = field(default_factory=list)  # QR codes per picture, read in the box
     links: list[Link] = field(default_factory=list)
     email: EmailMessage | None = None
     notes: list[str] = field(default_factory=list)
@@ -83,25 +86,23 @@ def _cap(evidence: Evidence) -> None:
         evidence.notes.append(f"The message was cut to its first {MAX_TEXT_CHARS} characters.")
 
 
-def _email_pictures(msg: EmailMessage) -> list[bytes]:
+def _email_pictures(msg: EmailMessage) -> list[CleanPicture]:
     """Clean copies of the pictures inside an email, judged by their contents (rule 4).
 
-    Used only to read QR codes; the pictures themselves aren't shown to the agent.
+    Used only to read QR codes; the pictures themselves aren't shown to the agent. All of
+    them go through the sealed picture box in one run.
     """
-    pictures = []
+    candidates = []
     for part in msg.walk():
         if part.is_multipart():
             continue
         payload = part.get_payload(decode=True)
-        if not isinstance(payload, bytes) or not real_file_type(payload[:32]).endswith(" picture"):
-            continue
-        try:
-            pictures.append(clean_copy(payload))
-        except NotAPicture:
-            continue  # claimed to be a picture but isn't: parse_email reports it
-        if len(pictures) == MAX_EMAIL_PICTURES:
+        if isinstance(payload, bytes) and real_file_type(payload[:32]).endswith(" picture"):
+            candidates.append(payload)
+        if len(candidates) == MAX_EMAIL_PICTURES:
             break
-    return pictures
+    # Claimed to be a picture but isn't: skipped here, parse_email reports it.
+    return [result for result in clean_many(candidates, read_codes=True) if isinstance(result, CleanPicture)]
 
 
 def _remember_email_contents(evidence: Evidence, msg: EmailMessage) -> None:
@@ -125,16 +126,26 @@ def load(path: Path) -> Evidence:
 
     if suffix in PICTURE_SUFFIXES:
         try:
-            picture = clean_copy(raw)
+            picture = clean_one(raw, read_codes=True)
         except NotAPicture as error:
             raise CannotCheck(f"{path.name} is not a picture that can be checked: {error}") from None
-        return Evidence(kind="screenshot", source_name=path.name, pictures=[picture])
+        except PictureBoxUnavailable:
+            raise CannotCheck(PICTURE_BOX_MISSING) from None
+        return Evidence(kind="screenshot", source_name=path.name, pictures=[picture.png],
+                        picture_codes=[picture.codes])
 
     if suffix == ".eml":
         msg = load_email(raw)
         text, links = body_and_links(msg)
-        evidence = Evidence(kind="email", source_name=path.name, text=text, links=links, email=msg,
-                            pictures=_email_pictures(msg))
+        evidence = Evidence(kind="email", source_name=path.name, text=text, links=links, email=msg)
+        try:
+            found = _email_pictures(msg)
+        except PictureBoxUnavailable:
+            found = []
+            evidence.notes.append("The pictures inside this email couldn't be checked for QR codes "
+                                  "(the picture checker isn't available).")
+        evidence.pictures = [picture.png for picture in found]
+        evidence.picture_codes = [picture.codes for picture in found]
         _remember_email_contents(evidence, msg)
         if evidence.pictures:
             evidence.notes.append(

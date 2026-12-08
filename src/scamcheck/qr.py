@@ -1,17 +1,14 @@
-"""Read QR codes in pictures. Plain code, no AI, no network.
+"""What QR codes in pictures say and would do. Plain code, no AI, no network.
 
-Only ever reads the clean copies made in images.py (rule 4), and never follows
-what a code points to.
+The codes are read inside the sealed picture box (images.py, rule 4), from the clean copy.
+This module only judges their text, and never follows what a code points to.
 """
 
 from __future__ import annotations
 
 from dataclasses import asdict
-from io import BytesIO
 
-import zxingcpp
-from PIL import Image
-
+from .images import clean_one
 from .links import find_links
 
 MAX_TEXT_CHARS = 2000
@@ -38,17 +35,20 @@ def _action(text: str) -> str:
     return "contains a web address" if find_links(text) else "shows text"
 
 
-def read_codes(picture: bytes) -> list[dict]:
-    """Every QR-style code in one clean picture copy."""
-    with Image.open(BytesIO(picture)) as image:
-        codes = zxingcpp.read_barcodes(image.convert("RGB"), formats=zxingcpp.AllMatrix)
+def describe(codes: list[dict]) -> list[dict]:
+    """The picture box's codes, with what scanning each would do and the links in it."""
     found = []
     for code in codes:
-        text = code.text[:MAX_TEXT_CHARS]
+        text = code["text"][:MAX_TEXT_CHARS]
         found.append({
-            "type": str(code.format),
+            "type": code["type"],
             "text": text,
             "what_scanning_it_does": _action(text),
             "links": [asdict(link) for link in find_links(text)],
         })
     return found
+
+
+def read_codes(picture: bytes) -> list[dict]:
+    """Every QR-style code in one picture, read in the sealed picture box."""
+    return describe(clean_one(picture, read_codes=True).codes)

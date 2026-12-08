@@ -535,15 +535,15 @@ dependencies = [
     { name = "claude-agent-sdk" },
     { name = "httpx" },
     { name = "phonenumbers" },
-    { name = "pillow" },
     { name = "python-dotenv" },
     { name = "tldextract" },
-    { name = "zxing-cpp" },
 ]
 
 [package.dev-dependencies]
 dev = [
+    { name = "pillow" },
     { name = "pytest" },
+    { name = "zxing-cpp" },
 ]
 
 [package.metadata]
@@ -551,14 +551,16 @@ requires-dist = [
     { name = "claude-agent-sdk", specifier = ">=0.2.190" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "phonenumbers", specifier = ">=9.0.45" },
-    { name = "pillow", specifier = ">=13.0.0" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "tldextract", specifier = ">=5.4.0" },
-    { name = "zxing-cpp", specifier = ">=3.2.1" },
 ]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=9.2.0" }]
+dev = [
+    { name = "pillow", specifier = ">=13.0.0" },
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "zxing-cpp", specifier = ">=3.2.1" },
+]
 
 [[package]]
 name = "phonenumbers"

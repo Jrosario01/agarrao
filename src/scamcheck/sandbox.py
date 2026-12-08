@@ -11,7 +11,7 @@ time limit. The browser inside refuses local and private addresses written as su
 (sandbox/browser/visit.py); names that point to them are stopped by the VPN gateway (its DNS
 refuses private answers; its firewall drops private ranges).
 Page content is untrusted. Only short, cleaned facts come back; the screenshot is
-confirmed to be a real picture and redrawn, like family pictures (rule 4).
+confirmed to be a real picture and redrawn in the sealed picture box, like family pictures (rule 4).
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from .images import NotAPicture, clean_copy
+from .images import NotAPicture, PictureBoxUnavailable, clean_copy
 from .links import host_of, shorten
 
 BROWSER_IMAGE = "scamcheck-browser:1"
@@ -187,7 +187,7 @@ def clean_visit(answer: dict) -> tuple[dict, bytes | None]:
     screenshot = None
     try:
         screenshot = clean_copy(base64.b64decode(answer.get("screenshot_jpeg_base64") or "", validate=True))
-    except (NotAPicture, ValueError):
+    except (NotAPicture, PictureBoxUnavailable, ValueError):
         facts["screenshot"] = "not available"
     return facts, screenshot
 

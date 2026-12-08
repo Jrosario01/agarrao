@@ -6,6 +6,7 @@ the message into a tool call. None of them contact a link (rule 3).
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import re
@@ -22,7 +23,8 @@ from .links import SHORTENED, find_links, host_of, shorten
 from .lookalike import check_address
 from .net import new_client
 from .phones import phone_facts, to_e164
-from .qr import read_codes
+from .images import NotAPicture, PictureBoxUnavailable, clean_one
+from .qr import describe
 from . import sandbox
 from .rdap import domain_facts
 from .reputation import check_reputation, shared_service
@@ -160,9 +162,16 @@ def build_tools(evidence: Evidence) -> list[SdkMcpTool]:
     async def decode_qr(args: dict[str, Any]) -> dict[str, Any]:
         if not evidence.pictures:
             return _error("The message being checked contains no pictures.")
+        if len(evidence.picture_codes) != len(evidence.pictures):  # not read at intake: read them now
+            try:
+                evidence.picture_codes = [
+                    (await asyncio.to_thread(clean_one, picture, read_codes=True)).codes
+                    for picture in evidence.pictures]
+            except (NotAPicture, PictureBoxUnavailable):
+                return _error("The pictures couldn't be read for QR codes right now.")
         codes = []
-        for number, picture in enumerate(evidence.pictures, 1):
-            for code in read_codes(picture):
+        for number, found in enumerate(evidence.picture_codes, 1):
+            for code in describe(found):
                 codes.append({"picture": number, **code})
                 evidence.remember_text(code["text"])
         return _ok({"pictures_checked": len(evidence.pictures), "codes_found": len(codes), "codes": codes})
@@ -394,7 +403,7 @@ def build_tools(evidence: Evidence) -> list[SdkMcpTool]:
         _remember_reached([answer.get("final_address"), *(answer.get("http_redirects") or [])[:10],
                            *(answer.get("page_moved_to") or [])[:5],
                            *[f.get("sends_to") for f in forms[:10] if isinstance(f, dict)]])
-        facts, picture = sandbox.clean_visit(answer)
+        facts, picture = await asyncio.to_thread(sandbox.clean_visit, answer)
         facts["note"] = PAGE_NOTE
         content = [{"type": "text", "text": json.dumps(facts, indent=1, ensure_ascii=False)}]
         if picture:
