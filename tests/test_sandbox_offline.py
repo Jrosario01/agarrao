@@ -19,7 +19,8 @@ def test_container_restrictions():
     args = container_args("scamcheck-visit-x", "container:scamcheck-vpn")
     joined = " ".join(args)
     for needed in ("--rm", "--network container:scamcheck-vpn", "--cap-drop ALL", "no-new-privileges",
-                   "--read-only", "--memory 1g", "--pids-limit", "--user pwuser"):
+                   "--read-only", "--memory 1g", "--pids-limit", "--user pwuser",
+                   f"seccomp={sandbox.SECCOMP_PROFILE}", "--ulimit core=0"):
         assert needed in joined, needed
     assert "--privileged" not in joined and "-v" not in args and "--volume" not in joined  # no host files
     assert args[-1] == sandbox.BROWSER_IMAGE
@@ -73,3 +74,19 @@ def test_failed_visit_and_expand():
                                       {"address": "https://x.example.com/", "status": 200}, 5]})
     assert expanded["hops"] == [{"address": "https://bit.example.net/a", "status": 301},
                                 {"address": "https://x.example.com/", "status": 200}]
+
+
+def test_syscall_filter_is_dockers_default_plus_only_chromes_sandbox_calls():
+    import json
+    profile = json.loads(sandbox.SECCOMP_PROFILE.read_text())
+    assert profile["defaultAction"] == "SCMP_ACT_ERRNO"  # anything not listed is refused
+    ours = [rule for rule in profile["syscalls"] if "scamcheck" in rule.get("comment", "")]
+    assert len(ours) == 1 and sorted(ours[0]["names"]) == ["chroot", "clone", "setns", "unshare"]
+    assert not ours[0].get("args") and not ours[0].get("includes")
+    # Rules that apply to our container, which holds no capabilities at all:
+    applies = [r for r in profile["syscalls"] if r["action"] == "SCMP_ACT_ALLOW" and not r.get("includes", {}).get("caps")]
+    allowed = {n for rule in applies for n in rule["names"]}
+    for dangerous in ("io_uring_setup", "io_uring_enter", "io_uring_register", "keyctl", "add_key", "userfaultfd",
+                      "kexec_load", "init_module", "finit_module", "delete_module", "mount", "bpf", "perf_event_open",
+                      "open_by_handle_at", "reboot", "swapon", "pivot_root", "acct"):
+        assert dangerous not in allowed, dangerous

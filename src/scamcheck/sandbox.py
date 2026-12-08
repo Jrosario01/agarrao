@@ -22,12 +22,15 @@ import json
 import re
 import secrets
 import subprocess
+from pathlib import Path
 from typing import Any
 
 from .images import NotAPicture, clean_copy
 from .links import host_of, shorten
 
 BROWSER_IMAGE = "scamcheck-browser:1"
+# Docker's default syscall filter plus the four calls Chrome's own sandbox needs (see the file).
+SECCOMP_PROFILE = Path(__file__).resolve().parents[2] / "sandbox" / "browser" / "seccomp.json"
 VPN_CONTAINER = "scamcheck-vpn"
 VISIT_TIMEOUT_S = 60
 EXPAND_TIMEOUT_S = 45
@@ -84,6 +87,8 @@ def container_args(name: str, network: str) -> list[str]:
         "docker", "run", "--rm", "-i", "--name", name,
         "--network", network,
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+        "--security-opt", f"seccomp={SECCOMP_PROFILE}",
+        "--ulimit", "core=0",  # no crash dumps (they'd hold page memory)
         "--read-only",
         "--tmpfs", "/tmp:rw,nosuid,nodev,size=512m",
         "--tmpfs", "/home/pwuser:rw,nosuid,nodev,size=128m,uid=1001,gid=1001,mode=0700",

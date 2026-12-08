@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -28,7 +29,10 @@ from . import sandbox
 from .net import USER_AGENT
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-GLUETUN_IMAGE = "qmcgaw/gluetun:v3.41.3"
+# Pinned to an exact fingerprint, like the browser's base image.
+GLUETUN_IMAGE = "qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027"
+DOCKERFILE = PROJECT_ROOT / "sandbox" / "browser" / "Dockerfile"
+BROWSER_MAX_AGE_DAYS = 45  # browsers get security fixes every few weeks
 RULES = PROJECT_ROOT / "sandbox" / "vpn" / "post-rules.txt"
 KEY_NAME = "WIREGUARD_PRIVATE_KEY"
 COUNTRY = "United States"
@@ -46,6 +50,11 @@ def gateway_args(name: str) -> list[str]:
         "-e", "VPN_SERVICE_PROVIDER=protonvpn", "-e", "VPN_TYPE=wireguard",
         "-e", KEY_NAME,  # value taken from this program's environment, not written here
         "-e", f"SERVER_COUNTRIES={COUNTRY}",
+        # In Gluetun's Proton list this picks exactly the ordinary paid servers (110 in the US,
+        # 19 cities, Dec 2026). Without it, about 4 in 10 picks were Secure Core (double hop
+        # through Iceland/Switzerland/Sweden, placed in Czechia by location databases) or Tor
+        # servers, which many sites block or treat differently.
+        "-e", "STREAM_ONLY=on",
         "-e", "BLOCK_MALICIOUS=off",  # the browser must see scam pages as they are
         "-e", "VERSION_INFORMATION=off",
         "-v", f"{RULES}:/iptables/post-rules.txt:ro",
@@ -76,6 +85,27 @@ def start_gateway(name: str, key: str) -> str:
     return wait_healthy(name)
 
 
+def browser_age_days() -> int | None:
+    """How old the browser's base (Playwright + Chromium release) is. Old browsers are the usual way in."""
+    from datetime import datetime, timezone
+    base = next(line.split()[1] for line in DOCKERFILE.read_text().splitlines() if line.startswith("FROM "))
+    created = docker("inspect", "-f", "{{.Created}}", base).stdout.strip()
+    try:
+        made = datetime.fromisoformat(created[:19]).replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    return (datetime.now(timezone.utc) - made).days
+
+
+def browser_age_line() -> tuple[bool, str]:
+    age = browser_age_days()
+    if age is None:
+        return False, "browser age unknown (rebuild: docker build -t scamcheck-browser:1 sandbox/browser)"
+    if age > BROWSER_MAX_AGE_DAYS:
+        return False, f"the browser release is {age} days old: ask Claude to update it to the newest Playwright"
+    return True, f"browser release is {age} days old (update after {BROWSER_MAX_AGE_DAYS})"
+
+
 def up() -> None:
     load_dotenv(PROJECT_ROOT / ".env")
     key = os.environ.get(KEY_NAME, "").strip()
@@ -103,25 +133,37 @@ def status() -> None:
                   if "Public IP address is" in line and "(" in line]
         if places:
             print("Current VPN server location:", places[-1])
+    fresh, line = browser_age_line()
+    print(("Browser: " if fresh else "WARNING: ") + line)
 
 
 # --- check ---------------------------------------------------------------------------
 
 PROBE = """
 import json, socket, sys
-results = []
-for kind, host, port in json.loads(sys.argv[1]):
+from concurrent.futures import ThreadPoolExecutor
+def attempt(target):
+    kind, host, port = target
     try:
         if kind == "dns":
-            found = sorted({i[4][0] for i in socket.getaddrinfo(host, None)})
-            results.append("resolved " + ",".join(found))
-        else:
-            socket.create_connection((host, port), timeout=5).close()
-            results.append("connected")
+            return "resolved " + ",".join(sorted({i[4][0] for i in socket.getaddrinfo(host, None)}))
+        socket.create_connection((host, port), timeout=4).close()
+        return "connected"
     except Exception as error:
-        results.append(type(error).__name__)
-print(json.dumps(results))
+        return type(error).__name__
+with ThreadPoolExecutor(16) as pool:  # all at once: blocked attempts wait out their time limit
+    print(json.dumps(list(pool.map(attempt, json.loads(sys.argv[1])))))
 """
+
+
+def browser_drops() -> int:
+    """Packets stopped by the gateway's rules for the browser's user (sandbox/vpn/post-rules.txt)."""
+    total = 0
+    for command in ("iptables", "ip6tables"):
+        listing = docker("exec", sandbox.VPN_CONTAINER, command, "-t", "mangle", "-L", "OUTPUT", "-v", "-x", "-n").stdout
+        total += sum(int(line.split()[0]) for line in listing.splitlines()
+                     if " DROP " in f" {line} " and "owner UID match 1001" in line)
+    return total
 
 
 def probe(network: str, targets: list[tuple[str, str, int]]) -> list[str]:
@@ -182,6 +224,16 @@ def check() -> None:
     leftover = docker("ps", "-a", "--filter", "name=scamcheck-visit-", "--format", "{{.Names}}").stdout.strip()
     report.line(leftover == "", "the browser container was thrown away afterwards")
 
+    print("   Chrome's own sandbox")
+    inner = asyncio.run(sandbox.run("sandbox_report", ""))
+    renderers = inner.get("renderers") or []
+    report.line(bool(renderers) and inner.get("processes_with_no_sandbox_flag") == 0
+                and all(r.get("own_pid_namespace") and r.get("extra_syscall_filters") for r in renderers),
+                "each website runs locked in its own cell (Chrome's sandbox is on)")
+
+    fresh, line = browser_age_line()
+    report.line(fresh, "the browser is up to date", line)
+
     print("2. The page sees the VPN's address, not the home one")
     seen = asyncio.run(sandbox.run("visit", IP_ECHO))
     vpn_ip = sandbox.clean_visit(seen)[0].get("text_excerpt", "").strip()
@@ -196,16 +248,21 @@ def check() -> None:
     print("3. The browser can't reach this computer, the home network, or the gateway's own services")
     router, lan_ip = host_addresses()
     host_port = open_host_port()
+    fresh_name = f"x{secrets.token_hex(4)}.1.1.1.1.nip.io"  # never looked up before: no remembered answer
     targets = [
-        ("tcp", "1.1.1.1", 443),  # control: the internet works, through the VPN
+        ("tcp", "1.1.1.1", 443),  # controls: the internet and name lookups work, through the VPN
+        ("dns", fresh_name, 0),
         ("tcp", router, 80), ("tcp", router, 443),
         ("tcp", lan_ip, host_port), ("tcp", "172.17.0.1", host_port),
         ("tcp", "127.0.0.1", 8000), ("tcp", "127.0.0.1", 9999), ("tcp", "::1", 8000),
         ("tcp", "169.254.169.254", 80), ("tcp", "10.2.0.1", 53),
         ("dns", "127.0.0.1.nip.io", 0), ("dns", f"{router}.nip.io", 0), ("dns", "localtest.me", 0),
     ]
+    drops_before = browser_drops()
     results = probe(network, targets)
     report.line(results[0] == "connected", "control: the internet is reachable through the VPN", results[0])
+    report.line(results[1] == "resolved 1.1.1.1", "control: a new public name can be looked up", results[1])
+    del results[1], targets[1]
     labels = ["home router (web page)", "home router (secure web page)", "this computer, on the home network",
               "this computer, through Docker", "the gateway's control service", "the gateway's health service",
               "the gateway's control service (IPv6)", "cloud metadata address", "the VPN provider's internal address"]
@@ -217,13 +274,21 @@ def check() -> None:
         report.line(not private, f"a public name pointing to a private address is refused: {name}", result.split(" ")[0])
     facts, _ = sandbox.clean_visit(asyncio.run(sandbox.run("visit", "http://127.0.0.1.nip.io:8000/")))
     report.line(facts.get("result") == "error", "visiting such a name fails", facts.get("details", ""))
+    stopped = browser_drops() - drops_before
+    report.line(stopped > 0, "the gateway's rules for the browser did the blocking", f"{stopped} packets stopped")
 
     print("4. With the VPN down there is no network at all")
+    # Cut the tunnel so the gateway can't heal it during the test: block only its connection to
+    # Proton (WireGuard, UDP 51820), nothing else, so any leak around the tunnel would still show.
+    cut = ["-t", "mangle", "-I", "OUTPUT", "1", "-o", "eth0", "-p", "udp", "--dport", "51820", "-j", "DROP"]
+    docker("exec", sandbox.VPN_CONTAINER, "iptables", *cut)
     docker("exec", sandbox.VPN_CONTAINER, "ip", "link", "set", "tun0", "down")
-    results = probe(network, [("tcp", "1.1.1.1", 443), ("dns", "example.com", 0)])
-    report.line(results[0] != "connected", "tunnel switched off: no connection to the internet", results[0])
-    report.line(not results[1].startswith("resolved"), "tunnel switched off: no address lookups", results[1].split(" ")[0])
-    docker("restart", sandbox.VPN_CONTAINER)
+    results = probe(network, [("tcp", "1.1.1.1", 443), ("tcp", "1.1.1.1", 80), ("tcp", "9.9.9.9", 53),
+                              ("dns", f"x{secrets.token_hex(4)}.1.1.1.1.nip.io", 0)])
+    report.line(all(r != "connected" for r in results[:3]), "tunnel cut: no connection to the internet",
+                ", ".join(results[:3]))
+    report.line(not results[3].startswith("resolved"), "tunnel cut: no address lookups", results[3])
+    docker("restart", sandbox.VPN_CONTAINER)  # starts clean, without the cut
     restored = wait_healthy(sandbox.VPN_CONTAINER)
     report.line(restored == "true healthy", "the gateway came back on its own after a restart", restored)
 

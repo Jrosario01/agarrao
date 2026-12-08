@@ -4,6 +4,9 @@ Reads one request as JSON on stdin: {"action": "visit" | "expand", "url": "..."}
 Writes one JSON answer on stdout. The container is deleted afterwards.
 
 Safety here (the container settings and the VPN gateway add more around it):
+- Chrome's own sandbox is ON: each website runs in a locked-down process with its own private
+  namespaces and a syscall filter, so a bug in a page lands in an empty cell. (Playwright turns
+  it off by default in Docker; our seccomp.json allows the four calls it needs.)
 - a fresh browser profile each time: no saved logins, cookies, or history
 - downloads refused; pop-ups closed; dialogs dismissed; background workers blocked
 - requests to this machine (127.x, localhost) or to private, local-network, and other
@@ -106,6 +109,50 @@ PAGE_FACTS_JS = """
 """ % TEXT_CHARS
 
 
+async def launch(p):
+    """Chromium with its own sandbox on. If the sandbox can't start, Chromium refuses to run:
+    it never falls back to running pages unsandboxed."""
+    return await p.chromium.launch(args=CHROME_ARGS, chromium_sandbox=True)
+
+
+async def sandbox_report() -> dict:
+    """Proof for tests and `sandbox check`: are the page processes really locked in their own
+    namespaces? (Not reachable from the host's visit/expand requests.)"""
+    import os
+
+    from playwright.async_api import async_playwright
+
+    def namespaces(pid: str) -> dict:
+        found = {}
+        for line in open(f"/proc/{pid}/status"):
+            if line.startswith(("NSpid:", "Seccomp_filters:")):
+                key, value = line.split(":", 1)
+                found[key] = value.split()
+        return found
+
+    async with async_playwright() as p:
+        browser = await launch(p)
+        page = await browser.new_page()
+        await page.goto("about:blank")
+        renderers, unsandboxed = [], 0
+        for pid in filter(str.isdigit, os.listdir("/proc")):
+            try:  # Chrome rewrites its helpers' command lines into one string, so search the text
+                command = open(f"/proc/{pid}/cmdline", "rb").read().replace(b"\0", b" ") + b" "
+            except OSError:
+                continue
+            if b"chrom" not in command:
+                continue
+            unsandboxed += b"--no-sandbox " in command
+            if b"--type=renderer" in command:
+                info = namespaces(pid)
+                renderers.append({
+                    "own_pid_namespace": len(info.get("NSpid", [])) > 1,
+                    "extra_syscall_filters": int((info.get("Seccomp_filters") or ["0"])[0]) > 1,
+                })
+        await browser.close()
+    return {"renderers": renderers, "processes_with_no_sandbox_flag": unsandboxed}
+
+
 async def visit(url: str) -> dict:
     from playwright.async_api import Error as PlaywrightError
     from playwright.async_api import async_playwright
@@ -140,7 +187,7 @@ async def visit(url: str) -> dict:
         asyncio.ensure_future(download.cancel())
 
     async with async_playwright() as p:
-        browser = await p.chromium.launch(args=CHROME_ARGS)
+        browser = await launch(p)
         context = await browser.new_context(
             viewport=VIEWPORT, user_agent=user_agent(browser.version), locale="en-US",
             accept_downloads=False, service_workers="block", permissions=[],
@@ -256,6 +303,8 @@ def main() -> None:
         answer = asyncio.run(visit(url))
     elif action == "expand":
         answer = expand(url, user_agent())
+    elif action == "sandbox_report":
+        answer = asyncio.run(sandbox_report())
     else:
         answer = {"result": "error", "error": "unknown action"}
     sys.stdout.write(json.dumps(answer))
