@@ -3,25 +3,30 @@
 Each source answers separately so the agent can weigh them. A source that doesn't
 list something is never saying it's safe (rule 5): new scams often aren't listed yet.
 
-Sources so far (no sign-up needed):
-- OpenPhish: a public list of phishing links, downloaded and checked on this
-  computer, so nothing about the message leaves it.
-- Malwarebytes ScamGuard: asked from our own code, never connected to the agent
-  (rule 2). Only its facts are kept; its advice text is dropped.
-Coming in step 3b, once their free keys exist: Google Safe Browsing and URLhaus
-(links), MalwareBazaar (attachment fingerprints). Spamhaus was skipped (owner decision).
+- Links: OpenPhish (public list checked on this computer, nothing leaves), Google Safe
+  Browsing (only short fingerprint pieces leave, never the link), Malwarebytes, and
+  abuse.ch URLhaus and ThreatFox. Links lose everything after "?" and "#" first.
+- Phone numbers and email addresses: Malwarebytes.
+- Attachments: abuse.ch MalwareBazaar, ThreatFox, and YARAify, by fingerprint only.
+  The file itself never leaves this computer.
+Malwarebytes is asked from our own code, never connected to the agent (rule 2); only
+its facts are kept, its advice text is dropped. Spamhaus was skipped (owner decision).
+A source whose key isn't in .env is reported under "not_set_up_yet".
 """
 
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 from collections.abc import Awaitable, Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 import anyio
 import httpx
 
+from . import abusech, safebrowsing
 from .brands import ANYONE_CAN_POST_HOSTS, ANYONE_CAN_POST_OWNERS, BRANDS
 from .domains import registered_domain, split_host
 from .links import host_of
@@ -33,10 +38,6 @@ MALWAREBYTES_URL = "https://scamguard.malwarebytes.com/claude/mcp"
 MALWAREBYTES_TIMEOUT_SECONDS = 20
 MAX_DETAIL_CHARS = 300
 
-NOT_SET_UP_YET = {
-    "link": ["Google Safe Browsing", "URLhaus"],
-    "attachment": ["MalwareBazaar"],
-}
 NOTE = ("A source that doesn't list something isn't saying it's safe: new scams often "
         "aren't on any list yet.")
 
@@ -57,8 +58,7 @@ def match_openphish(feed_text: str, link: str) -> dict:
     if any(shareable_link(url) == target for url in feed):
         return {"result": "this_link_is_listed_as_phishing"}
     if _shared_service(host):
-        return {"result": "not_listed",
-                "details": "Shared service where anyone can post: only this exact link would count."}
+        return {"result": "not_listed", "details": abusech.SHARED_NOTE}
     same_site = sum(1 for url in feed if host_of(url) == host)
     if same_site:
         return {"result": "other_links_on_this_site_are_listed_as_phishing", "details": f"{same_site} listed"}
@@ -126,6 +126,29 @@ async def malwarebytes(kind: str, value: str, call: McpCall | None = None) -> di
 
 # --- All sources -----------------------------------------------------------------
 
+def threatfox_terms(link: str, host: str, shared: bool) -> list[tuple[str, str]]:
+    """What to ask ThreatFox about a link, most specific first. It lists exact items:
+    whole links, site names, and servers as "address:port"."""
+    terms = [("this_link", link)]
+    if shared:
+        return terms  # on a shared service, only the exact link says anything
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        terms.append(("this_site", host))
+        owner = split_host(host).owner  # "login.evil.example.com" -> "evil.example.com"
+        if owner and owner != host:
+            terms.append(("its_main_domain", owner))
+        return terms
+    parts = urlsplit(link)
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    terms.append(("this_server", f"{host}:{port or (443 if parts.scheme == 'https' else 80)}"))
+    return terms
+
+
 async def check_reputation(client: httpx.AsyncClient, kind: str, value: str, *,
                            mb_call: McpCall | None = None) -> dict[str, Any]:
     """`value` is already checked and normalized by the tool: a link, an E.164 phone
@@ -134,9 +157,23 @@ async def check_reputation(client: httpx.AsyncClient, kind: str, value: str, *,
     sent = value
     if kind == "link":
         sent = shareable_link(value)
-        checks = [openphish(client, value), malwarebytes("link", sent, mb_call)]
+        host = host_of(value)
+        shared = _shared_service(host)
+        checks = [
+            openphish(client, value),
+            safebrowsing.check(client, sent),
+            malwarebytes("link", sent, mb_call),
+            abusech.urlhaus(client, sent, host, shared=shared),
+            abusech.threatfox(client, threatfox_terms(sent, host, shared)),
+        ]
     elif kind in ("phone", "email"):
         checks = [malwarebytes(kind, value, mb_call)]
+    elif kind == "attachment":
+        checks = [
+            abusech.malwarebazaar(client, value),
+            abusech.threatfox(client, [("this_file", value)]),
+            abusech.yaraify(client, value),
+        ]
     results = list(await asyncio.gather(*checks))
     for result in results:
         details = result.get("details")
@@ -144,9 +181,13 @@ async def check_reputation(client: httpx.AsyncClient, kind: str, value: str, *,
             # Popularity and age describe the whole domain, not the page someone made on it.
             details["rank_and_age_describe"] = (f"the whole domain {registered_domain(host_of(value))}, "
                                                 "not this particular page")
-    answer: dict[str, Any] = {"kind": kind, "sent_to_outside_services": sent if kind != "attachment" else "nothing yet",
-                              "sources": results}
-    if NOT_SET_UP_YET.get(kind):
-        answer["not_set_up_yet"] = NOT_SET_UP_YET[kind]
+    answer: dict[str, Any] = {
+        "kind": kind,
+        "sent_to_outside_services": sent,
+        "sources": [r for r in results if r["result"] != "not_set_up"],
+    }
+    missing = [r["source"] for r in results if r["result"] == "not_set_up"]
+    if missing:
+        answer["not_set_up_yet"] = missing
     answer["note"] = NOTE
     return answer

@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 from .agent import MODEL, PRACTICE_MODEL, investigate
 from .intake import CannotCheck, load
 from .prompts import LANGUAGE_NAMES
-from .verdict import FALLBACK_REPLIES, check_family_reply, incomplete_verdict, render_report
+from .verdict import FALLBACK_REPLIES, add_credits, check_family_reply, incomplete_verdict, render_report
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -57,6 +57,7 @@ def main() -> None:
             run["reply_check"] = f"agent's reply replaced, it {'; '.join(problems)}"
         else:
             run["reply_check"] = "passed"
+        run["credits"] = add_credits(verdict, evidence.credits, args.lang)
 
     print(f"=== Reply for the family ({LANGUAGE_NAMES[args.lang]}) ===")
     print(verdict["family_reply"])

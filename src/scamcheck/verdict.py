@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from .links import find_links
+from .safebrowsing import ADVISORY
 
 VERDICT_SCHEMA = {
     "type": "object",
@@ -69,6 +70,25 @@ FALLBACK_REPLIES = {
     },
 }
 
+# Credit lines some sources' terms require when their warning is used. Added by our
+# code, after the rule 5 check; the owner's report gets the full credit with its link.
+GOOGLE_CREDIT = "google_safe_browsing"
+CREDIT_LINES = {
+    GOOGLE_CREDIT: {"en": "Advisory provided by Google.",
+                    "es": "Aviso proporcionado por Google (Advisory provided by Google)."},
+}
+CREDIT_REPORT = {GOOGLE_CREDIT: ADVISORY}
+
+
+def add_credits(verdict: dict, credits: set[str], language: str) -> list[str]:
+    """Append the required credit lines to a warning reply. Returns the report lines."""
+    if verdict["verdict"] == "no_signs_found" or not credits:
+        return []
+    lines = [CREDIT_LINES[c][language] for c in sorted(credits)]
+    verdict["family_reply"] = verdict["family_reply"].rstrip() + "\n\n" + "\n".join(lines)
+    return [CREDIT_REPORT[c] for c in sorted(credits)]
+
+
 # Rule 5 checks. Each pattern is something the family reply must never contain.
 _FORBIDDEN = [
     (re.compile(r"\bsafe\b", re.IGNORECASE), 'says "safe"'),
@@ -122,6 +142,7 @@ def render_report(verdict: dict, run: dict) -> str:
         f"Model: {run['model']}",
         f"Tools the agent could see: {', '.join(run['tools_seen']) or '(unknown)'}",
         f"Reply check (rule 5): {run['reply_check']}",
+        *[f"Credit: {credit}" for credit in run.get("credits", [])],
         f"Run: {run['outcome']}, {run['turns']} turns, cost ${run['cost']:.4f}"
         if run["cost"] is not None
         else f"Run: {run['outcome']}, {run['turns']} turns, cost unknown",

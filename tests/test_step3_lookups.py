@@ -144,7 +144,7 @@ def test_all_sources_answer_separately(cache_dir):
     assert sent == [("reputation-check_link", {"url": "https://bad.example.com/login"})]  # no ?id=me
     assert answer["sent_to_outside_services"] == "https://bad.example.com/login"
     assert [s["result"] for s in answer["sources"]] == ["this_link_is_listed_as_phishing", "listed_as_malicious"]
-    assert "Google Safe Browsing" in answer["not_set_up_yet"]
+    assert answer["not_set_up_yet"] == ["Google Safe Browsing", "URLhaus", "ThreatFox"]  # no keys in tests
     assert answer["sources"][1]["details"]["rank_and_age_describe"].startswith("the whole domain example.com")
 
 

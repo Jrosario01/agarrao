@@ -39,6 +39,8 @@ class Evidence:
     # The recipient's own addresses: never sent to any outside service.
     # (M4: the family's approved sender addresses get added here too.)
     private_emails: set[str] = field(default_factory=set)
+    # Sources whose terms require a credit line in the reply (e.g. Google Safe Browsing).
+    credits: set[str] = field(default_factory=set)
 
     def remember_links(self, links: list[Link]) -> None:
         self.known_hosts.update(link.host for link in links)

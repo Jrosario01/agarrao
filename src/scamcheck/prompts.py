@@ -33,6 +33,8 @@ a screenshot, or when the email contains pictures.
 the main link or sender (a very new domain is a warning sign), and reputation_check on those \
 links, phone numbers, and sender addresses, and on attachment fingerprints from parse_email. \
 Don't look up well-known companies' real addresses.
+- When a reputation source lists something, name that source in the evidence. Any credit \
+line a source requires is added to the reply automatically; don't write one yourself.
 - Calls that don't depend on each other can be made together.
 - Weigh what the tools found together with clear warning signs in the message: urgency or \
 threats, requests for money, gift cards, passwords, codes or personal details, a sender that \

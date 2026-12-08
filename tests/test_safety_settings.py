@@ -77,3 +77,11 @@ def test_decode_qr_tool_reads_pictures_in_the_evidence():
     error, result = call(build_tools(evidence)[4])
     assert not error and result["codes_found"] == 1
     assert result["codes"][0]["picture"] == 1
+
+
+def test_env_example_has_no_values():
+    """Rule 7: the template that goes to GitHub never holds a real key (those go in .env)."""
+    template = (SAMPLES.parent / ".env.example").read_text()
+    filled = [line.split("=")[0] for line in template.splitlines()
+              if "=" in line and not line.lstrip().startswith("#") and line.split("=", 1)[1].strip()]
+    assert filled == [], f"keys filled in .env.example: {filled}"

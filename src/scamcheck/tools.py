@@ -23,6 +23,7 @@ from .phones import phone_facts, to_e164
 from .qr import read_codes
 from .rdap import domain_facts
 from .reputation import check_reputation
+from .verdict import GOOGLE_CREDIT
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True)  # lets the agent run them side by side
 # Read-only too, but they ask outside services (registries, blocklists).
@@ -233,6 +234,10 @@ def build_tools(evidence: Evidence) -> list[SdkMcpTool]:
         if value is None:
             return _error(reason)
         async with new_client() as client:
-            return _ok(await check_reputation(client, kind, value))
+            answer = await check_reputation(client, kind, value)
+        if any(s.get("source") == "Google Safe Browsing" and s.get("result") == "listed"
+               for s in answer.get("sources", [])):
+            evidence.credits.add(GOOGLE_CREDIT)
+        return _ok(answer)
 
     return [parse_email, extract_links, lookalike_check, phone_info, decode_qr, domain_info, reputation_check]
