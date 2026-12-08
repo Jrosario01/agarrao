@@ -12,3 +12,7 @@ __pycache__/
 *.db
 *.sqlite3
 .pytest_cache/
+
+# Test set: real messages stay on this computer; practice scorecards aren't kept
+testset/local/
+testset/results/*-practice.*

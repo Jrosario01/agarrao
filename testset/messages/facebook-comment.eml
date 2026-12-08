@@ -1,0 +1,21 @@
+Authentication-Results: mx.google.com; dkim=pass header.i=@facebookmail.com;
+ spf=pass smtp.mailfrom=facebookmail.com; dmarc=pass
+ header.from=facebookmail.com
+From: "Facebook" <notification@facebookmail.com>
+To: you@example.com
+Subject: Carmen Diaz commented on your photo
+Date: Sun, 06 Dec 2026 20:44:00 -0800
+Message-ID: <179670214581.3126306.7675159274194757499@mail.example>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Carmen Diaz commented on your photo.
+
+Carmen wrote: "Que bonita foto! Feliz Navidad a todos"
+
+See all notifications: https://www.facebook.com/notifications
+
+This message was sent to you@example.com. If you don't want to receive these
+emails from Meta in the future, you can change your notification settings at
+https://www.facebook.com/settings

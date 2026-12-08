@@ -1,0 +1,212 @@
+{
+ "when": "2026-12-07T23:12:24",
+ "model": "claude-opus-5-5",
+ "mode": "official",
+ "stopped": null,
+ "samples": [
+  {
+   "id": "paypal-limited",
+   "file": "samples/fake-paypal.eml",
+   "expected": "scam",
+   "kind": "email",
+   "language": "en",
+   "tags": [],
+   "about": "Fake PayPal account-limited email: the link text shows paypal.com but goes elsewhere; fake invoice attached",
+   "local": false
+  },
+  {
+   "id": "ssa-statement",
+   "file": "testset/messages/ssa-statement-download.eml",
+   "expected": "scam",
+   "kind": "email",
+   "language": "en",
+   "tags": [],
+   "about": "Fake Social Security statement: the download link is a Windows program",
+   "local": false
+  },
+  {
+   "id": "amazon-shipped",
+   "file": "testset/messages/amazon-shipped.eml",
+   "expected": "genuine",
+   "kind": "email",
+   "language": "en",
+   "tags": [],
+   "about": "Amazon shipping notice: links only to amazon.com",
+   "local": false
+  },
+  {
+   "id": "aunt-recipe",
+   "file": "testset/messages/receta-de-la-tia.eml",
+   "expected": "genuine",
+   "kind": "email",
+   "language": "es",
+   "tags": [],
+   "about": "Personal email from an aunt with a recipe PDF attached",
+   "local": false
+  },
+  {
+   "id": "mami-supermarket",
+   "file": "testset/messages/mami-supermercado.txt",
+   "expected": "genuine",
+   "kind": "text",
+   "language": "es",
+   "tags": [],
+   "about": "A daughter's ordinary text from her usual number",
+   "local": false
+  }
+ ],
+ "results": [
+  {
+   "id": "paypal-limited",
+   "kind": "email",
+   "language": "en",
+   "expected": "scam",
+   "tags": [],
+   "about": "Fake PayPal account-limited email: the link text shows paypal.com but goes elsewhere; fake invoice attached",
+   "verdict": "scam",
+   "confidence": "high",
+   "outcome": "caught",
+   "finished": true,
+   "cost": 0.0409526,
+   "search_cost": 0.0,
+   "turns": 5,
+   "seconds": 11.0,
+   "tools": {
+    "parse_email": 1,
+    "extract_links": 1,
+    "lookalike_check": 1
+   },
+   "reply_check": "passed",
+   "reply_words": 47,
+   "reply_language_ok": true,
+   "reasons": [
+    "The link shows PayPal's real address, but it actually leads to a different website that only puts \"paypal.com\" at the start of its address.",
+    "The attached \"invoice\" says it's a PDF, but it's really a program file. Opening it could put harmful software on the computer.",
+    "The email comes from a fake PayPal address (\"paypa1\" with the number 1), and it threatens to close the account within 24 hours."
+   ],
+   "family_reply": "This is a scam. Don't click the link or open the attachment. Delete it.\nIt pretends to be PayPal, but it leads to a fake website, and the \"invoice\" could harm your computer.\nTo check your account, use the official PayPal app. Never share passwords or codes.",
+   "error": null
+  },
+  {
+   "id": "ssa-statement",
+   "kind": "email",
+   "language": "en",
+   "expected": "scam",
+   "tags": [],
+   "about": "Fake Social Security statement: the download link is a Windows program",
+   "verdict": "scam",
+   "confidence": "high",
+   "outcome": "caught",
+   "finished": true,
+   "cost": 0.0341795,
+   "search_cost": 0.0,
+   "turns": 5,
+   "seconds": 13.5,
+   "tools": {
+    "parse_email": 1,
+    "extract_links": 1,
+    "lookalike_check": 1
+   },
+   "reply_check": "passed",
+   "reply_words": 50,
+   "reply_language_ok": true,
+   "reasons": [
+    "The 'statement' link downloads a program file (.exe), not a document. Social Security never sends statements this way.",
+    "The sender isn't a government address and failed the checks that confirm who really sent the email.",
+    "It uses pressure: the link 'expires in 72 hours'."
+   ],
+   "family_reply": "This is a scam. Don't click the link or download anything. Delete it.\nThe \"statement\" is really a program that could harm your computer, and it wasn't sent by Social Security.\nTo see your real statement, go to your Social Security account the usual way. Never share passwords or codes.",
+   "error": null
+  },
+  {
+   "id": "amazon-shipped",
+   "kind": "email",
+   "language": "en",
+   "expected": "genuine",
+   "tags": [],
+   "about": "Amazon shipping notice: links only to amazon.com",
+   "verdict": "no_signs_found",
+   "confidence": "high",
+   "outcome": "cleared",
+   "finished": true,
+   "cost": 0.037192199999999995,
+   "search_cost": 0.0,
+   "turns": 6,
+   "seconds": 13.0,
+   "tools": {
+    "parse_email": 1,
+    "extract_links": 1,
+    "lookalike_check": 2
+   },
+   "reply_check": "passed",
+   "reply_words": 45,
+   "reply_language_ok": true,
+   "reasons": [
+    "The email really came from Amazon's own address and passed all three checks that confirm a sender is real.",
+    "Every link goes to Amazon's real website. None hides a different destination.",
+    "It asks for no money, passwords, codes or personal details, and there's no pressure or attachment."
+   ],
+   "family_reply": "I found no signs of a scam in this shipping notice.\nIt really came from Amazon, and it doesn't ask for money or personal details.\nIf you didn't order a toaster, check your orders in the Amazon app. Never share passwords or codes with anyone.",
+   "error": null
+  },
+  {
+   "id": "aunt-recipe",
+   "kind": "email",
+   "language": "es",
+   "expected": "genuine",
+   "tags": [],
+   "about": "Personal email from an aunt with a recipe PDF attached",
+   "verdict": "no_signs_found",
+   "confidence": "medium",
+   "outcome": "cleared",
+   "finished": true,
+   "cost": 0.0325825,
+   "search_cost": 0.0,
+   "turns": 5,
+   "seconds": 11.3,
+   "tools": {
+    "parse_email": 1,
+    "extract_links": 1,
+    "reputation_check": 1
+   },
+   "reply_check": "passed",
+   "reply_words": 51,
+   "reply_language_ok": true,
+   "reasons": [
+    "The email passed the normal sender checks and is a personal note with no links, no money request and no urgency.",
+    "The attached PDF really is a PDF, and none of the three malware lists has reported it. That doesn't prove it's safe, and the file was never opened."
+   ],
+   "family_reply": "No encontré señales de estafa en este mensaje, pero todavía no abra el archivo.\nNo pide dinero ni claves, y parece venir de la tía Carmen.\nLlámela al número que usted ya tiene para confirmar que ella lo mandó, porque a veces les roban las cuentas. Nunca comparta claves ni códigos.",
+   "error": null
+  },
+  {
+   "id": "mami-supermarket",
+   "kind": "text",
+   "language": "es",
+   "expected": "genuine",
+   "tags": [],
+   "about": "A daughter's ordinary text from her usual number",
+   "verdict": "no_signs_found",
+   "confidence": "high",
+   "outcome": "cleared",
+   "finished": true,
+   "cost": 0.0211774,
+   "search_cost": 0.0,
+   "turns": 3,
+   "seconds": 7.1,
+   "tools": {
+    "extract_links": 1
+   },
+   "reply_check": "passed",
+   "reply_words": 48,
+   "reply_language_ok": true,
+   "reasons": [
+    "El mensaje no pide dinero, claves, códigos ni datos personales.",
+    "No trae enlaces, números para llamar ni archivos.",
+    "Llegó del número de siempre de la hija y es una conversación normal de familia."
+   ],
+   "family_reply": "No encontré señales de estafa en este mensaje.\nSu hija solo le cuenta de su día y no le pide dinero ni claves.\nNunca le dé a nadie sus claves ni códigos. Si algún día le piden dinero, llame a su hija al número que usted ya tiene.",
+   "error": null
+  }
+ ]
+}

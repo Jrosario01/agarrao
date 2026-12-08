@@ -1,0 +1,26 @@
+Authentication-Results: mx.google.com; dkim=pass header.i=@gmail.com; spf=pass
+ smtp.mailfrom=gmail.com; dmarc=pass header.from=gmail.com
+From: "Norton Billing Department" <norton.renewal.desk.0412@gmail.com>
+To: you@example.com
+Subject: Invoice NL-48213-6672: your subscription has been renewed
+Date: Mon, 07 Dec 2026 07:52:00 -0500
+Message-ID: <179670214580.3126306.13958505899064770736@mail.example>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Dear Customer,
+
+Thank you for renewing your Norton 360 Total Protection plan.
+
+Invoice number: NL-48213-6672
+Product: Norton 360 Total Protection (5 devices, 3 years)
+Amount charged: $399.99
+Payment method: Auto-debit from your bank account
+
+The amount will appear on your statement within 24 hours. If you did not
+authorize this renewal or want to cancel and receive a full refund, call our
+billing department within 24 hours at +1 (808) 555-0143.
+
+Regards,
+Norton Billing Department

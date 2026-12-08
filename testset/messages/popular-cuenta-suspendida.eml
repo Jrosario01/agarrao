@@ -1,0 +1,48 @@
+Authentication-Results: mx.google.com; spf=pass
+ smtp.mailfrom=popular-enlinea-seguridad.example.com; dkim=none; dmarc=none
+From: "Banco Popular Dominicano"
+ <notificaciones@popular-enlinea-seguridad.example.com>
+To: you@example.com
+Subject: Aviso importante: su acceso a Internet Banking =?utf-8?q?ser=C3=A1?=
+ suspendido
+Date: Mon, 07 Dec 2026 11:20:00 -0400
+Message-ID: <179670214580.3126306.17373789761520486036@mail.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============2928864991273589699=="
+
+--===============2928864991273589699==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Estimado cliente:
+
+Detectamos un intento de acceso no autorizado a su cuenta. Por su seguridad,
+su acceso a Internet Banking ha sido limitado.
+
+Para evitar la suspensi=C3=B3n definitiva de su cuenta, verifique su identida=
+d en las
+pr=C3=B3ximas 24 horas en https://www.popularenlinea.com
+
+Banco Popular Dominicano
+
+--===============2928864991273589699==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body>
+<p><b>Banco Popular Dominicano</b></p>
+<p>Estimado cliente:</p>
+<p>Detectamos un intento de acceso no autorizado a su cuenta. Por su segurida=
+d, su acceso
+a Internet Banking ha sido <b>limitado</b>.</p>
+<p>Para evitar la suspensi=C3=B3n definitiva de su cuenta, verifique su ident=
+idad en las
+pr=C3=B3ximas 24 horas:</p>
+<p><a href=3D"https://popularenlinea.com.verificacion-clientes.example.net/ac=
+ceso?c=3D55102">https://www.popularenlinea.com</a></p>
+<p>Banco Popular Dominicano</p>
+</body></html>
+
+--===============2928864991273589699==--

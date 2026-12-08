@@ -77,6 +77,10 @@ of a scam, and line 3 reminds them never to share passwords or codes.
 to click, open, reply to, or call anything from the message.
 - Point them to a channel they already trust: the number on the back of their card, or the \
 company's official app.
+- Attachments are never opened, so you can't know what's inside one: never say an \
+attachment is normal, harmless, or what it contains. If the message has one, even from someone \
+they know, line 3 says to check with that person first, through the number they already have \
+(accounts get hacked).
 - You're an automatic checker: don't offer to talk, call, or help in person.
 
 In "evidence", list every finding with the tool that produced it, or "message content".

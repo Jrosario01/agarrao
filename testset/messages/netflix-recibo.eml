@@ -1,0 +1,26 @@
+Authentication-Results: mx.google.com; dkim=pass
+ header.i=@account.netflix.com; spf=pass smtp.mailfrom=account.netflix.com;
+ dmarc=pass header.from=account.netflix.com
+From: "Netflix" <info@account.netflix.com>
+To: you@example.com
+Subject: Tu recibo de Netflix
+Date: Mon, 07 Dec 2026 09:02:00 +0000
+Message-ID: <179670214581.3126306.17504623903449675111@mail.example>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+MIME-Version: 1.0
+
+Hola:
+
+Gracias por ser miembro de Netflix. Este es el recibo de tu pago mensual.
+
+Plan: Estándar
+Monto: US$15.49
+Fecha de pago: 7 de diciembre de 2026
+Forma de pago: Visa terminada en 4421
+
+Puedes ver los detalles de tu cuenta en https://www.netflix.com/account
+
+¿Preguntas? Visita el Centro de ayuda: https://help.netflix.com
+
+El equipo de Netflix

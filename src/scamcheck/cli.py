@@ -12,7 +12,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from .agent import MODEL, PRACTICE_MODEL, investigate
-from .intake import CannotCheck, load
+from .intake import CannotCheck, Evidence, load
 from .prompts import LANGUAGE_NAMES
 from .verdict import FALLBACK_REPLIES, add_credits, check_family_reply, incomplete_verdict, render_report
 
@@ -36,6 +36,29 @@ def save_page_screenshots(pictures: list[bytes]) -> list[str]:
         path.chmod(0o600)
         paths.append(str(path))
     return paths
+
+
+async def check(evidence: Evidence, language: str, model: str) -> tuple[dict, dict]:
+    """One full check: the agent's investigation, then the rule 5 reply check (with the
+    pre-written reply if the agent's fails or the check couldn't finish) and the credits.
+    Shared by `investigate` and the scorecard, so both judge exactly the same way."""
+    run = await investigate(evidence, language, model)
+    verdict = run["verdict"]
+    if verdict is None:
+        why = run["error"] or run["outcome"]
+        verdict = incomplete_verdict(language, why)
+        run["reply_check"] = "used the pre-written reply (check incomplete)"
+    else:
+        problems = check_family_reply(verdict["family_reply"])
+        if problems:
+            verdict["family_reply"] = FALLBACK_REPLIES[language][verdict["verdict"]]
+            run["reply_check"] = f"agent's reply replaced, it {'; '.join(problems)}"
+        else:
+            run["reply_check"] = "passed"
+        run["credits"] = add_credits(verdict, evidence.credits, language)
+    run["web_searches"], run["search_cost"] = evidence.web_searches, evidence.search_cost
+    run["visits"], run["expands"] = evidence.visits, evidence.expands
+    return verdict, run
 
 
 def main() -> None:
@@ -63,23 +86,7 @@ def main() -> None:
     if args.practice:
         print(f"*** PRACTICE RUN on {PRACTICE_MODEL}: for testing only, not for real checks ***")
     print(f"Checking {evidence.source_name} ({evidence.kind})...\n", flush=True)
-    run = asyncio.run(investigate(evidence, args.lang, model))
-
-    verdict = run["verdict"]
-    if verdict is None:
-        why = run["error"] or run["outcome"]
-        verdict = incomplete_verdict(args.lang, why)
-        run["reply_check"] = "used the pre-written reply (check incomplete)"
-    else:
-        problems = check_family_reply(verdict["family_reply"])
-        if problems:
-            verdict["family_reply"] = FALLBACK_REPLIES[args.lang][verdict["verdict"]]
-            run["reply_check"] = f"agent's reply replaced, it {'; '.join(problems)}"
-        else:
-            run["reply_check"] = "passed"
-        run["credits"] = add_credits(verdict, evidence.credits, args.lang)
-    run["web_searches"], run["search_cost"] = evidence.web_searches, evidence.search_cost
-    run["visits"], run["expands"] = evidence.visits, evidence.expands
+    verdict, run = asyncio.run(check(evidence, args.lang, model))
     run["page_screenshots"] = save_page_screenshots(evidence.page_screenshots)
 
     print(f"=== Reply for the family ({LANGUAGE_NAMES[args.lang]}) ===")

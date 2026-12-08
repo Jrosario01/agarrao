@@ -1,0 +1,24 @@
+Authentication-Results: mx.google.com; spf=softfail
+ smtp.mailfrom=ssa-gov-statement.example.com; dkim=none; dmarc=fail
+ header.from=ssa-gov-statement.example.com
+From:
+ "Social Security Administration" <statement@ssa-gov-statement.example.com>
+To: you@example.com
+Subject: Your Social Security Statement is ready to view
+Date: Tue, 08 Dec 2026 06:15:00 -0500
+Message-ID: <179670214580.3126306.14759759016217498321@mail.example>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Social Security Administration
+
+Your 2026 Social Security Statement is now available.
+
+To view your statement, download it with the secure link below. For your
+protection the link expires in 72 hours.
+
+Download Statement: https://ssa-statement-portal.example.net/download/SSA-Sta=
+tement-2026.exe
+
+Social Security Administration

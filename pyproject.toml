@@ -14,6 +14,7 @@ dependencies = [
 # `uv run investigate <file>` runs main() in src/scamcheck/cli.py
 investigate = "scamcheck.cli:main"
 sandbox = "scamcheck.sandbox_cli:main"
+scorecard = "scamcheck.scorecard:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]

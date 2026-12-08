@@ -1,0 +1,46 @@
+Authentication-Results: mx.google.com; dkim=pass header.i=@gmail.com; spf=pass
+ smtp.mailfrom=gmail.com; dmarc=pass header.from=gmail.com
+From: "Carmen Diaz" <carmen.diaz.testset@gmail.com>
+To: you@example.com
+Subject: La receta del sancocho
+Date: Sat, 05 Dec 2026 16:12:00 -0400
+Message-ID: <179670214581.3126306.1557409710886642344@mail.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============2981368610866452246=="
+
+--===============2981368610866452246==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Hola mi amor,
+
+Aqu=C3=AD te mando la receta del sancocho que me pediste el domingo. Est=C3=
+=A1 en el archivo
+adjunto. Acu=C3=A9rdate de comprar la yuca y el pl=C3=A1tano el viernes, que =
+el s=C3=A1bado
+temprano se acaban en el colmado.
+
+Besos,
+T=C3=ADa Carmen
+
+--===============2981368610866452246==
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Receta_Sancocho.pdf"
+MIME-Version: 1.0
+
+JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2Jq
+CjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2Jq
+CjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIg
+NzkyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4g
+Pj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCAxOTAgPj4Kc3RyZWFtCkJUIC9GMSAxMiBU
+ZiAxNCBUTCA3MiA3MjAgVGQgKFNhbmNvY2hvIGRlIGxhIHRpYSBDYXJtZW4pIFRqIFQqICgxIGxp
+YnJhIGRlIGNhcm5lIGRlIHJlcykgVGogVCogKDIgcGxhdGFub3MgdmVyZGVzKSBUaiBUKiAoMSBs
+aWJyYSBkZSB5dWNhKSBUaiBUKiAoQ29jaW5hciBhIGZ1ZWdvIGxlbnRvIHBvciAyIGhvcmFzLikg
+VGogVCogRVQKZW5kc3RyZWFtCmVuZG9iago1IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBl
+IC9UeXBlMSAvQmFzZUZvbnQgL0hlbHZldGljYSA+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAw
+MCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAw
+MDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAwMDAwMDA0ODIgMDAwMDAgbiAKdHJh
+aWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo1NTIKJSVFT0YK
+
+--===============2981368610866452246==--

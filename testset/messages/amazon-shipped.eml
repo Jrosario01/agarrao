@@ -1,0 +1,48 @@
+Authentication-Results: mx.google.com; dkim=pass header.i=@amazon.com;
+ spf=pass smtp.mailfrom=amazonses.com; dmarc=pass (p=QUARANTINE)
+ header.from=amazon.com
+From: "Amazon.com" <shipment-tracking@amazon.com>
+To: you@example.com
+Subject: Your Amazon.com order #112-4729361-5520246 has shipped
+Date: Mon, 07 Dec 2026 14:31:00 +0000
+Message-ID: <179670214581.3126306.10621403347748241597@mail.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============7700526117158785393=="
+
+--===============7700526117158785393==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Hello,
+
+Your package is on the way. Arriving Thursday, December 10.
+
+Order #112-4729361-5520246
+Hamilton Beach 2-Slice Toaster, quantity 1
+
+Track your package in Your Orders: https://www.amazon.com/gp/css/order-history
+
+Return or replace items in Your Orders. Learn more at https://www.amazon.com/=
+returns
+
+--===============7700526117158785393==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body>
+<p><b>amazon</b></p>
+<p>Hello,</p>
+<p>Your package is on the way. <b>Arriving Thursday, December 10.</b></p>
+<p>Order #112-4729361-5520246<br>Hamilton Beach 2-Slice Toaster, quantity 1</=
+p>
+<p><a href=3D"https://www.amazon.com/gp/css/order-history">Track package</a><=
+/p>
+<p>Return or replace items in <a href=3D"https://www.amazon.com/gp/css/order-=
+history">Your Orders</a>.
+Learn more at <a href=3D"https://www.amazon.com/returns">amazon.com/returns</=
+a>.</p>
+</body></html>
+
+--===============7700526117158785393==--

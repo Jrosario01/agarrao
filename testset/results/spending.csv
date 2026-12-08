@@ -1,0 +1,5 @@
+when,model,mode,checks,cost_usd
+2026-12-07 22:58,claude-haiku-5-5,practice,3,0.0056
+2026-12-07 22:59,claude-haiku-5-5,practice,30,0.0457
+2026-12-07 23:05,claude-opus-5-5,official,30,1.0935
+2026-12-07 23:12,claude-opus-5-5,official,5,0.1661
