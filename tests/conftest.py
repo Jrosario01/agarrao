@@ -20,5 +20,5 @@ def no_network(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_lookup_keys(monkeypatch):
     """Start every test with no lookup keys; tests that need one set a fake key."""
-    for name in ("ABUSE_CH_AUTH_KEY", "GOOGLE_SAFE_BROWSING_KEY"):
+    for name in ("ABUSE_CH_AUTH_KEY", "GOOGLE_SAFE_BROWSING_KEY", "EXA_API_KEY"):
         monkeypatch.delenv(name, raising=False)

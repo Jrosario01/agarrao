@@ -143,6 +143,8 @@ def render_report(verdict: dict, run: dict) -> str:
         f"Tools the agent could see: {', '.join(run['tools_seen']) or '(unknown)'}",
         f"Reply check (rule 5): {run['reply_check']}",
         *[f"Credit: {credit}" for credit in run.get("credits", [])],
+        *([f"Web searches: {run['web_searches']} (Exa, ${run.get('search_cost', 0):.3f} of the free monthly credit)"]
+          if run.get("web_searches") else []),
         f"Run: {run['outcome']}, {run['turns']} turns, cost ${run['cost']:.4f}"
         if run["cost"] is not None
         else f"Run: {run['outcome']}, {run['turns']} turns, cost unknown",

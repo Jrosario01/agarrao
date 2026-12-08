@@ -57,7 +57,7 @@ One free Auth-Key covers every platform, header `Auth-Key`, free under fair use 
 | Option | Card? | Free amount | Concern |
 |---|---|---|---|
 | Brave Search API | **Yes** (anti-fraud check) | $5 credit/month, about 1,000 searches; a monthly cap keeps it at $0 | One provider with its own index; query logs kept up to 90 days |
-| Exa | No | $10 credit/month | Queries used to train its models: send only a domain or phone number, never message text |
+| Exa (**chosen 2026-12-07**) | No | $10 credit/month, resets on the 1st | Queries may be used to improve its service (zero data retention only on paid plans): send only a domain or phone number, never message text. `POST https://api.exa.ai/search`, header `x-api-key`, `type: "lite"` ($4 per 1,000, up to 10 results, highlights included at no extra cost), `contents.highlights.maxCharacters`. 402 = credit used up. Lite drops results with no cached copy, so fewer than asked can come back. |
 | Tavily | No | 1,000 searches/month | May forward queries to Google |
 | Google Custom Search | - | - | Closed to new customers, shuts down 2027-01-01 |
 | Bing Search API | - | - | Retired 2025-08-11 |

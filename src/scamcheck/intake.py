@@ -41,6 +41,9 @@ class Evidence:
     private_emails: set[str] = field(default_factory=set)
     # Sources whose terms require a credit line in the reply (e.g. Google Safe Browsing).
     credits: set[str] = field(default_factory=set)
+    # Web searches made for this check (capped), and their cost from Exa's free credit.
+    web_searches: int = 0
+    search_cost: float = 0.0
 
     def remember_links(self, links: list[Link]) -> None:
         self.known_hosts.update(link.host for link in links)

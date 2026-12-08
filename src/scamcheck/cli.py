@@ -58,6 +58,7 @@ def main() -> None:
         else:
             run["reply_check"] = "passed"
         run["credits"] = add_credits(verdict, evidence.credits, args.lang)
+    run["web_searches"], run["search_cost"] = evidence.web_searches, evidence.search_cost
 
     print(f"=== Reply for the family ({LANGUAGE_NAMES[args.lang]}) ===")
     print(verdict["family_reply"])

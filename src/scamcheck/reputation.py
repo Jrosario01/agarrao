@@ -44,7 +44,7 @@ NOTE = ("A source that doesn't list something isn't saying it's safe: new scams 
 _OFFICIAL = {d for b in BRANDS for d in b.official_domains}
 
 
-def _shared_service(host: str) -> bool:
+def shared_service(host: str) -> bool:
     """Big services where unrelated people's pages live side by side (docs.google.com...)."""
     owner = split_host(host).owner
     return host in ANYONE_CAN_POST_HOSTS or owner in ANYONE_CAN_POST_OWNERS or owner in _OFFICIAL
@@ -57,7 +57,7 @@ def match_openphish(feed_text: str, link: str) -> dict:
     feed = [line.strip() for line in feed_text.splitlines() if line.strip().lower().startswith("http")]
     if any(shareable_link(url) == target for url in feed):
         return {"result": "this_link_is_listed_as_phishing"}
-    if _shared_service(host):
+    if shared_service(host):
         return {"result": "not_listed", "details": abusech.SHARED_NOTE}
     same_site = sum(1 for url in feed if host_of(url) == host)
     if same_site:
@@ -158,7 +158,7 @@ async def check_reputation(client: httpx.AsyncClient, kind: str, value: str, *,
     if kind == "link":
         sent = shareable_link(value)
         host = host_of(value)
-        shared = _shared_service(host)
+        shared = shared_service(host)
         checks = [
             openphish(client, value),
             safebrowsing.check(client, sent),
