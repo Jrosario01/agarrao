@@ -36,3 +36,5 @@ python-preference = "only-managed"
 [tool.pytest.ini_options]
 # `uv run pytest`: free offline tests (no AI, no network, no API key)
 testpaths = ["tests"]
+markers = ["sandbox: starts Docker containers (run with: uv run pytest -m sandbox)"]
+addopts = "-m 'not sandbox'"
