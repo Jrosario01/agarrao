@@ -1,15 +1,18 @@
 """visit_page and expand_link run here: in a throwaway browser container (rule 3).
 
-This computer never contacts a link from a message. It hands the link to a brand-new
-container that shares the VPN gateway's network, so every connection goes through the
-VPN (and with the VPN down there's no network at all), then reads back short facts and a
-screenshot. The container is deleted after every visit.
+This computer never contacts a link from a message. Each job gets its own private room:
+a placeholder container on the browser network (no address on this computer, no way out),
+whose only route is wired to the VPN gateway. The gateway's firewall lets the room reach
+only the internet through the tunnel and the gateway's own DNS (which refuses names that
+point to private addresses); with the tunnel down there's no way out at all. The browser
+runs in that room on gVisor's stand-in kernel, reads back short facts and a screenshot,
+and the room and browser are deleted after every job.
 
 Container restrictions: no extra privileges, read-only files except two small scratch
 areas wiped with the container, memory/process/CPU limits, a non-admin user, a hard
-time limit. The browser inside refuses local and private addresses written as such
+time limit, gVisor. The browser inside refuses local and private addresses written as such
 (sandbox/browser/visit.py); names that point to them are stopped by the VPN gateway (its DNS
-refuses private answers; its firewall drops private ranges).
+refuses private answers; its firewall drops private ranges, sandbox/vpn/post-rules.txt).
 Page content is untrusted. Only short, cleaned facts come back; the screenshot is
 confirmed to be a real picture and redrawn in the sealed picture box, like family pictures (rule 4).
 """
@@ -17,6 +20,7 @@ confirmed to be a real picture and redrawn in the sealed picture box, like famil
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 import base64
 import json
 import re
@@ -25,13 +29,26 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from .images import NotAPicture, PictureBoxUnavailable, clean_copy
+from .images import GVISOR_RUNTIME, NotAPicture, PictureBoxUnavailable, clean_copy
 from .links import host_of, shorten
 
 BROWSER_IMAGE = "scamcheck-browser:1"
 # Docker's default syscall filter plus the four calls Chrome's own sandbox needs (see the file).
+# (Applies when the browser runs on Docker's normal runtime; gVisor filters calls itself.)
 SECCOMP_PROFILE = Path(__file__).resolve().parents[2] / "sandbox" / "browser" / "seccomp.json"
+# In the private room, names are looked up only at the VPN gateway's DNS.
+RESOLV_CONF = Path(__file__).resolve().parents[2] / "sandbox" / "browser" / "resolv.conf"
+BROWSER_RUNTIME = GVISOR_RUNTIME
 VPN_CONTAINER = "scamcheck-vpn"
+# Pinned to an exact fingerprint, like the browser's base image.
+GLUETUN_IMAGE = "qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027"
+# The browser's private room: a Docker network with no address on this computer and no way
+# out except through the VPN gateway, which sits on it at GATEWAY_IP. Browsers get addresses
+# from BROWSER_RANGE only, so they can never take the gateway's.
+BROWSER_NET = "scamcheck-browsernet"
+BROWSER_SUBNET = "10.250.77.0/24"
+BROWSER_RANGE = "10.250.77.128/25"
+GATEWAY_IP = "10.250.77.2"
 VISIT_TIMEOUT_S = 60
 EXPAND_TIMEOUT_S = 45
 MAX_ANSWER_BYTES = 8 * 1024 * 1024
@@ -82,10 +99,14 @@ def plain_error(raw: Any) -> str:
     return next((plain for marker, plain in _ERRORS if marker in raw), "the page couldn't be opened")
 
 
-def container_args(name: str, network: str) -> list[str]:
+def container_args(name: str, network: str, *, gateway_dns: bool = False) -> list[str]:
+    """The throwaway browser's container. `gateway_dns`: in a private room, look names up only
+    at the VPN gateway (the tests' practice network uses Docker's own names instead)."""
+    dns = ["--mount", f"type=bind,src={RESOLV_CONF},dst=/etc/resolv.conf,readonly"] if gateway_dns else []
     return [
         "docker", "run", "--rm", "-i", "--name", name,
-        "--network", network,
+        "--runtime", BROWSER_RUNTIME,
+        "--network", network, *dns,
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
         "--security-opt", f"seccomp={SECCOMP_PROFILE}",
         "--ulimit", "core=0",  # no crash dumps (they'd hold page memory)
@@ -110,21 +131,60 @@ async def _docker(*args: str, timeout: float = 15) -> tuple[int, str]:
 
 
 async def vpn_ready() -> bool:
-    code, out = await _docker("inspect", "-f", "{{.State.Running}} {{if .State.Health}}{{.State.Health.Status}}{{end}}",
-                              VPN_CONTAINER)
-    return code == 0 and out == "true healthy"
+    """The gateway is running, healthy, and holding the door of the browser network."""
+    code, out = await _docker(
+        "inspect", "-f",
+        "{{.State.Running}} {{if .State.Health}}{{.State.Health.Status}}{{end}} "
+        "{{with index .NetworkSettings.Networks \"" + BROWSER_NET + "\"}}{{.IPAddress}}{{end}}",
+        VPN_CONTAINER)
+    return code == 0 and out == f"true healthy {GATEWAY_IP}"
+
+
+@asynccontextmanager
+async def private_room():
+    """A fresh private room for one job; yields the network to run the job in.
+
+    1. A placeholder (no privileges, does nothing but wait) joins the browser network and
+       holds the room's network space open.
+    2. A one-shot helper, allowed only to change network settings, gives the room its only
+       route: through the VPN gateway. It exits at once.
+    Both are removed afterwards, whatever happens.
+    """
+    room = f"scamcheck-room-{secrets.token_hex(6)}"
+    try:
+        code, _ = await _docker(
+            "run", "-d", "--rm", "--name", room, "--network", BROWSER_NET,
+            "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only",
+            "--user", "65534:65534", "--memory", "32m", "--pids-limit", "8",
+            "--entrypoint", "sleep", BROWSER_IMAGE, str(VISIT_TIMEOUT_S + 60))
+        if code != 0:
+            raise SandboxUnavailable("The browser's private room couldn't be created.")
+        code, _ = await _docker(
+            "run", "--rm", "--network", f"container:{room}",
+            "--cap-drop", "ALL", "--cap-add", "NET_ADMIN", "--security-opt", "no-new-privileges", "--read-only",
+            "--entrypoint", "ip", GLUETUN_IMAGE, "route", "add", "default", "via", GATEWAY_IP)
+        if code != 0:
+            raise SandboxUnavailable("The browser's private room couldn't be connected to the VPN.")
+        yield f"container:{room}"
+    finally:
+        await _docker("rm", "-f", room)
 
 
 async def run(action: str, url: str, *, network: str | None = None) -> dict:
-    """One job in a fresh container. `network` is only overridden by tests."""
-    if network is None:
-        if not await vpn_ready():
-            raise SandboxUnavailable("The VPN gateway isn't running, so links can't be opened safely.")
-        network = f"container:{VPN_CONTAINER}"
+    """One job in a fresh container, in its own private room. `network` is only set by tests."""
+    if network is not None:
+        return await _run_in(action, url, network, gateway_dns=False)
+    if not await vpn_ready():
+        raise SandboxUnavailable("The VPN gateway isn't running, so links can't be opened safely.")
+    async with private_room() as room:
+        return await _run_in(action, url, room, gateway_dns=True)
+
+
+async def _run_in(action: str, url: str, network: str, *, gateway_dns: bool) -> dict:
     name = f"scamcheck-visit-{secrets.token_hex(6)}"
     timeout = VISIT_TIMEOUT_S if action == "visit" else EXPAND_TIMEOUT_S
     process = await asyncio.create_subprocess_exec(
-        *container_args(name, network),
+        *container_args(name, network, gateway_dns=gateway_dns),
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
         # The link goes in on stdin, not the command line, so it never shows in process lists.

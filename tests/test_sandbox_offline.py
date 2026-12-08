@@ -16,9 +16,14 @@ def jpeg():
 
 
 def test_container_restrictions():
-    args = container_args("scamcheck-visit-x", "container:scamcheck-vpn")
+    args = container_args("scamcheck-visit-x", "container:scamcheck-room-x", gateway_dns=True)
     joined = " ".join(args)
-    for needed in ("--rm", "--network container:scamcheck-vpn", "--cap-drop ALL", "no-new-privileges",
+    assert f"--runtime {sandbox.BROWSER_RUNTIME}" in joined and sandbox.BROWSER_RUNTIME == "runsc-hostnet"
+    # the one host file it sees: the address-book setting (read-only), nothing else
+    assert f"type=bind,src={sandbox.RESOLV_CONF},dst=/etc/resolv.conf,readonly" in joined
+    assert joined.count("--mount") == 1 and "gateway" not in sandbox.RESOLV_CONF.read_text().lower()
+    assert sandbox.RESOLV_CONF.read_text().split()[:2] == ["nameserver", sandbox.GATEWAY_IP]
+    for needed in ("--rm", "--network container:scamcheck-room-x", "--cap-drop ALL", "no-new-privileges",
                    "--read-only", "--memory 1g", "--pids-limit", "--user pwuser",
                    f"seccomp={sandbox.SECCOMP_PROFILE}", "--ulimit core=0"):
         assert needed in joined, needed

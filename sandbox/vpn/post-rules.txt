@@ -1,18 +1,18 @@
-iptables -t mangle -A OUTPUT -m owner --uid-owner 1001 -o lo -p udp --dport 53 -j ACCEPT
-iptables -t mangle -A OUTPUT -m owner --uid-owner 1001 -o lo -p tcp --dport 53 -j ACCEPT
-iptables -t mangle -A OUTPUT -m owner --uid-owner 1001 -o lo -j DROP
-iptables -t mangle -A OUTPUT -m owner --uid-owner 1001 -d 0.0.0.0/8 -j DROP
-iptables -t mangle -A OUTPUT -m owner --uid-owner 1001 -d 10.0.0.0/8 -j DROP
-iptables -t mangle -A OUTPUT -m owner --uid-owner 1001 -d 100.64.0.0/10 -j DROP
-iptables -t mangle -A OUTPUT -m owner --uid-owner 1001 -d 127.0.0.0/8 -j DROP
-iptables -t mangle -A OUTPUT -m owner --uid-owner 1001 -d 169.254.0.0/16 -j DROP
-iptables -t mangle -A OUTPUT -m owner --uid-owner 1001 -d 172.16.0.0/12 -j DROP
-iptables -t mangle -A OUTPUT -m owner --uid-owner 1001 -d 192.168.0.0/16 -j DROP
-iptables -t mangle -A OUTPUT -m owner --uid-owner 1001 -d 198.18.0.0/15 -j DROP
-iptables -t mangle -A OUTPUT -m owner --uid-owner 1001 -d 224.0.0.0/3 -j DROP
-ip6tables -t mangle -A OUTPUT -m owner --uid-owner 1001 -o lo -p udp --dport 53 -j ACCEPT
-ip6tables -t mangle -A OUTPUT -m owner --uid-owner 1001 -o lo -p tcp --dport 53 -j ACCEPT
-ip6tables -t mangle -A OUTPUT -m owner --uid-owner 1001 -o lo -j DROP
-ip6tables -t mangle -A OUTPUT -m owner --uid-owner 1001 -d fc00::/7 -j DROP
-ip6tables -t mangle -A OUTPUT -m owner --uid-owner 1001 -d fe80::/10 -j DROP
-ip6tables -t mangle -A OUTPUT -m owner --uid-owner 1001 -d ::ffff:0:0/96 -j DROP
+iptables -t mangle -A INPUT -s 10.250.77.0/24 -p udp --dport 53 -j ACCEPT
+iptables -t mangle -A INPUT -s 10.250.77.0/24 -p tcp --dport 53 -j ACCEPT
+iptables -t mangle -A INPUT -s 10.250.77.0/24 -j DROP
+iptables -t mangle -A FORWARD -s 10.250.77.0/24 ! -o tun0 -j DROP
+iptables -t mangle -A FORWARD -s 10.250.77.0/24 -d 0.0.0.0/8 -j DROP
+iptables -t mangle -A FORWARD -s 10.250.77.0/24 -d 10.0.0.0/8 -j DROP
+iptables -t mangle -A FORWARD -s 10.250.77.0/24 -d 100.64.0.0/10 -j DROP
+iptables -t mangle -A FORWARD -s 10.250.77.0/24 -d 127.0.0.0/8 -j DROP
+iptables -t mangle -A FORWARD -s 10.250.77.0/24 -d 169.254.0.0/16 -j DROP
+iptables -t mangle -A FORWARD -s 10.250.77.0/24 -d 172.16.0.0/12 -j DROP
+iptables -t mangle -A FORWARD -s 10.250.77.0/24 -d 192.168.0.0/16 -j DROP
+iptables -t mangle -A FORWARD -s 10.250.77.0/24 -d 198.18.0.0/15 -j DROP
+iptables -t mangle -A FORWARD -s 10.250.77.0/24 -d 224.0.0.0/3 -j DROP
+iptables -A INPUT -s 10.250.77.0/24 -d 10.250.77.2/32 -p udp --dport 53 -j ACCEPT
+iptables -A INPUT -s 10.250.77.0/24 -d 10.250.77.2/32 -p tcp --dport 53 -j ACCEPT
+iptables -A FORWARD -s 10.250.77.0/24 -o tun0 -j ACCEPT
+iptables -A FORWARD -d 10.250.77.0/24 -i tun0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+iptables -t nat -A POSTROUTING -s 10.250.77.0/24 -o tun0 -j MASQUERADE
