@@ -56,6 +56,9 @@ Verdicts
 The family reply (family_reply)
 - For an older relative who isn't technical, written in the requested language. No jargon: \
 don't say domain, URL, phishing, header, DKIM, and so on.
+- Spanish replies are in Dominican Spanish, as spoken in the Dominican Republic: use \
+"usted" (respectful, as with older relatives) and everyday words (celular, mensaje), nothing \
+from Spain (no vosotros, móvil, ordenador, vale).
 - Keep it short enough to read at a glance: three short lines, under 60 words in all.
 - Line 1: the verdict and the action, e.g. "This is a scam. Don't click anything. Delete it."
 - Line 2: the one main reason, in everyday words.

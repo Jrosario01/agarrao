@@ -55,19 +55,19 @@ FALLBACK_REPLIES = {
         "If something feels off, contact the company using its official app or a number you "
         "already trust.",
     },
-    "es": {
-        "scam": "Esto es una estafa. No toques nada, no respondas y bórralo.\n"
+    "es": {  # Dominican Spanish, "usted" (respectful, as with older relatives)
+        "scam": "Esto es una estafa. No toque nada, no responda y bórrelo.\n"
         "Tiene señales claras de fraude.\n"
-        "Si te preocupa tu cuenta, comunícate con la empresa al número que aparece detrás de tu "
+        "Si le preocupa su cuenta, comuníquese con la empresa al número que aparece detrás de su "
         "tarjeta o por su aplicación oficial.",
-        "suspicious": "Esto parece sospechoso. No toques nada ni respondas.\n"
+        "suspicious": "Esto parece sospechoso. No toque nada ni responda.\n"
         "Hay cosas que no cuadran.\n"
-        "Si necesitas confirmar, comunícate con la empresa al número que aparece detrás de tu "
+        "Si necesita confirmar, comuníquese con la empresa al número que aparece detrás de su "
         "tarjeta o por su aplicación oficial.",
         "no_signs_found": "No encontré señales de estafa en este mensaje.\n"
-        "Aun así, nunca compartas contraseñas ni códigos con nadie que te contacte.\n"
-        "Si algo te parece raro, comunícate con la empresa por su aplicación oficial o a un "
-        "número que ya conoces.",
+        "Aun así, nunca comparta contraseñas ni códigos con nadie que le escriba o le llame.\n"
+        "Si algo le parece raro, comuníquese con la empresa por su aplicación oficial o a un "
+        "número que ya conoce.",
     },
 }
 
