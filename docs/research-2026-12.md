@@ -39,6 +39,19 @@ Sources: developers.google.com/safe-browsing (terms 2025-11-20), spamhaus.com fr
 - **abuse.ch (URLhaus, MalwareBazaar):** free Auth-Key at auth.abuse.ch (sign in, connect a second sign-in provider, save profile, create the key). Terms (updated 2026-10-21): not-for-profit use, no high-volume harvesting, no AI training on the data (an agent reading lookup results isn't training). URLhaus: `POST https://urlhaus-api.abuse.ch/v1/host/` (`host=`) or `/v1/url/` (`url=`), header `Auth-Key`; `query_status` `ok` = listed, `no_results` = not found. It tracks malware-delivery links, not phishing pages. MalwareBazaar: `POST https://mb-api.abuse.ch/api/v1/` with `query=get_info&hash=<sha256>`; `hash_not_found` = unknown.
 - **OpenPhish:** `openphish.com/feed.txt` now redirects to `raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt` (followed automatically). Personal non-commercial use only, no redistribution: replies say "listed in a phishing feed", never quote the feed.
 
+### All abuse.ch platforms (owner: "use it to the fullest", 2026-12-07)
+
+One free Auth-Key covers every platform, header `Auth-Key`, free under fair use for non-commercial use.
+
+| Platform | Use it for | How | Never |
+|---|---|---|---|
+| ThreatFox | Domains, links, and IPs tied to malware or scam infrastructure; also file hashes | `POST https://threatfox-api.abuse.ch/api/v1/` JSON: `{"query": "search_ioc", "search_term": ..., "exact_match": true}` or `{"query": "search_hash", "hash": ...}`. Fields: threat_type, malware_printable, confidence_level (0-100), first_seen, last_seen, tags. Items older than 6 months aren't returned. No-result value *to test*. | `submit_ioc` (writes to ThreatFox) |
+| URLhaus | Links and hosts that spread malware | see above | submissions |
+| MalwareBazaar | Attachment fingerprints | `get_info`; results include YARA rule matches, ClamAV and vendor verdicts (ANY.RUN, CAPE, Triage, ReversingLabs) | `get_file` (downloads malware) |
+| YARAify | Attachment fingerprints, second opinion | `POST https://yaraify-api.abuse.ch/api/v1/` JSON `{"query": "lookup_hash", "search_term": <sha256>}`: matching YARA rules, ClamAV results. No-result value *to test*. | **Uploading files**: uploads are shared with third parties by default, so family attachments would become public |
+| Hunting | One search across all platforms | Search works on the website (after login), but the API documents no search query (only false-positive list and collections) | - |
+| SSLBL, Feodo Tracker | Not used | Botnet control servers, not phishing; Feodo's lists are currently empty | - |
+
 ### Web search for scam reports (`search_reports`), checked 2026-12-07
 
 | Option | Card? | Free amount | Concern |
