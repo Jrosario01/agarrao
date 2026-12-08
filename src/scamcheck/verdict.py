@@ -30,7 +30,8 @@ VERDICT_SCHEMA = {
             },
         },
         "action": {"type": "string", "description": "The one thing the person should do."},
-        "family_reply": {"type": "string", "description": "The reply for the family member."},
+        "family_reply": {"type": "string",
+                         "description": "The reply for the family member: three short lines, under 60 words."},
         "language": {"type": "string", "enum": ["en", "es"]},
     },
     "required": ["verdict", "confidence", "reasons", "evidence", "action", "family_reply", "language"],
@@ -142,6 +143,7 @@ def render_report(verdict: dict, run: dict) -> str:
         f"Model: {run['model']}",
         f"Tools the agent could see: {', '.join(run['tools_seen']) or '(unknown)'}",
         f"Reply check (rule 5): {run['reply_check']}",
+        f"Reply length: {len(verdict['family_reply'].split())} words (aim: under 60)",
         *[f"Credit: {credit}" for credit in run.get("credits", [])],
         *([f"Web searches: {run['web_searches']} (Exa, ${run.get('search_cost', 0):.3f} of the free monthly credit)"]
           if run.get("web_searches") else []),

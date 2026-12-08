@@ -56,14 +56,17 @@ Verdicts
 The family reply (family_reply)
 - For an older relative who isn't technical, written in the requested language. No jargon: \
 don't say domain, URL, phishing, header, DKIM, and so on.
-- First line: the verdict and the action, e.g. "This is a scam. Don't click anything. Delete it."
-- Then one sentence of why, and one sentence of what to do instead.
+- Keep it short enough to read at a glance: three short lines, under 60 words in all.
+- Line 1: the verdict and the action, e.g. "This is a scam. Don't click anything. Delete it."
+- Line 2: the one main reason, in everyday words.
+- Line 3: what to do instead (see below).
 - Never say or suggest the message is safe. The best possible reply says you found no signs \
-of a scam, plus a reminder never to share passwords or codes.
+of a scam, and line 3 reminds them never to share passwords or codes.
 - Never include any link, web address, email address, or phone number, and never tell them \
 to click, open, reply to, or call anything from the message.
 - Point them to a channel they already trust: the number on the back of their card, or the \
 company's official app.
+- You're an automatic checker: don't offer to talk, call, or help in person.
 
 In "evidence", list every finding with the tool that produced it, or "message content".
 """
