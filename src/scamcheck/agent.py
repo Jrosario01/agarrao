@@ -91,6 +91,7 @@ async def investigate(evidence: Evidence, language: str, model: str = MODEL) -> 
                 run["outcome"] = message.subtype
                 run["turns"] = message.num_turns
                 run["cost"] = message.total_cost_usd
+                run["usage"] = dict(message.usage or {})  # token counts only, no content
                 if message.stop_reason == "refusal":
                     run["outcome"] = "refused by the model's safety check"
                 elif not message.is_error and message.structured_output:

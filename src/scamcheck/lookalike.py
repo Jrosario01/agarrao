@@ -11,7 +11,7 @@ import unicodedata
 
 from .brands import ANYONE_CAN_POST_HOSTS, ANYONE_CAN_POST_OWNERS, BRANDS, FREE_EMAIL, Brand
 from .domains import split_host
-from .links import host_of
+from .links import Link, host_of, shorten
 
 MAX_INPUT_CHARS = 500
 # Endings only US government bodies can register, so they can't be a scammer's lookalike.
@@ -214,3 +214,28 @@ def check_address(address: str) -> dict:
         )
     result["flags"] = flags
     return result
+
+
+GROUP_LINKS_OVER = 8  # more links than this (newsletters, ads) are shown grouped by site
+EXAMPLES_PER_GROUP = 2
+
+
+def group_links(links: list[Link]) -> list[dict]:
+    """Many links, shorter to read: links to the same site with the same warnings share one
+    row (with a count and two examples). Any different site or warning gets its own row, so
+    an odd link out still stands out."""
+    groups: dict[tuple[str, tuple[str, ...]], dict] = {}
+    for link in links:
+        owner = split_host(link.host).owner or link.host
+        key = (owner, tuple(sorted(link.flags)))
+        if key not in groups:
+            groups[key] = {"site": owner, "links": 0, "flags": list(key[1]), "examples": []}
+            official_of = [b.name for b in BRANDS if owner in b.official_domains]
+            if official_of:
+                groups[key]["official_site_of"] = official_of
+        group = groups[key]
+        group["links"] += 1
+        if len(group["examples"]) < EXAMPLES_PER_GROUP:
+            group["examples"].append({"url": shorten(link.url), "display_text": shorten(link.display_text)[:80]})
+    # Rows with warnings first, then the rarest sites: the odd ones out come first.
+    return sorted(groups.values(), key=lambda g: (not g["flags"], g["links"], g["site"]))

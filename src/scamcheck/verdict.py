@@ -31,7 +31,7 @@ VERDICT_SCHEMA = {
         },
         "action": {"type": "string", "description": "The one thing the person should do."},
         "family_reply": {"type": "string",
-                         "description": "The reply for the family member: three short lines, under 60 words."},
+                         "description": "The reply for the family member: the verdict, then Why: with 2 to 4 short points, then what to do; under 150 words."},
         "language": {"type": "string", "enum": ["en", "es"]},
     },
     "required": ["verdict", "confidence", "reasons", "evidence", "action", "family_reply", "language"],
@@ -143,7 +143,7 @@ def render_report(verdict: dict, run: dict) -> str:
         f"Model: {run['model']}",
         f"Tools the agent could see: {', '.join(run['tools_seen']) or '(unknown)'}",
         f"Reply check (rule 5): {run['reply_check']}",
-        f"Reply length: {len(verdict['family_reply'].split())} words (aim: under 60)",
+        f"Reply length: {len(verdict['family_reply'].split())} words (aim: under 150)",
         *[f"Credit: {credit}" for credit in run.get("credits", [])],
         *([f"Web searches: {run['web_searches']} (Exa, ${run.get('search_cost', 0):.3f} of the free monthly credit)"]
           if run.get("web_searches") else []),
@@ -152,8 +152,26 @@ def render_report(verdict: dict, run: dict) -> str:
         *[f"Page screenshot: {path}" for path in run.get("page_screenshots", [])],
         *(["  (private folder, only you can open it; wiped when the computer restarts)"]
           if run.get("page_screenshots") else []),
-        f"Run: {run['outcome']}, {run['turns']} turns, cost ${run['cost']:.4f}"
-        if run["cost"] is not None
-        else f"Run: {run['outcome']}, {run['turns']} turns, cost unknown",
+        f"Run: {run['outcome']}, cost {_money(run['cost'])}; {run_summary(run)}",
     ]
     return "\n".join(lines)
+
+
+def _money(cost: float | None) -> str:
+    return f"${cost:.4f}" if cost is not None else "unknown"
+
+
+def run_summary(run: dict) -> str:
+    """Where a check's cost went: rounds, tool names, token counts. Never what it looked at
+    (tool inputs hold message content, so only the names are kept)."""
+    counts: dict[str, int] = {}
+    for step in run.get("steps") or []:
+        name = step.split("(", 1)[0]
+        counts[name] = counts.get(name, 0) + 1
+    used = ", ".join(f"{n} x{c}" if c > 1 else n for n, c in sorted(counts.items())) or "none"
+    usage = run.get("usage") or {}
+    cached = usage.get("cache_read_input_tokens") or 0
+    read = (usage.get("input_tokens") or 0) + (usage.get("cache_creation_input_tokens") or 0) + cached
+    tokens = (f"; read {read / 1000:.0f}k tokens ({cached / read:.0%} at the cache discount), "
+              f"wrote {(usage.get('output_tokens') or 0) / 1000:.1f}k") if read else ""
+    return f"{run.get('turns') or 0} rounds, tools: {used}{tokens}"

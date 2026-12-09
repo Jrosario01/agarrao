@@ -9,7 +9,7 @@ import ipaddress
 import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from .domains import has_real_ending, split_host
 
@@ -36,6 +36,7 @@ class Link:
     flags: list[str] = field(default_factory=list)
 
 
+LINK_MARK_START = "[link: "  # where an HTML link goes, written into the email's text
 KEEP_OF_LONG = 160  # characters kept of a very long link or code
 SHORTENED = "…["  # marks a shortened link: "https://x.example.com/c?upn=abc…[1,050 more characters]"
 _VERY_LONG = re.compile(r"\S{200,}")
@@ -80,6 +81,23 @@ def _same_site(shown: str, real: str) -> bool:
     return shown.removeprefix("www.") == real.removeprefix("www.")
 
 
+_INNER_ADDRESS = re.compile(r"(?:https?://|www\.)[^\s&#\"'<>]+", re.IGNORECASE)
+
+
+def passes_on_to(url: str, host: str) -> str:
+    """A different site named inside the link (e.g. a redirect: "...?url=https://other.example"),
+    or "". Many trackers carry the company's own address this way, which isn't flagged."""
+    query = url.split("?", 1)[1][:4_000] if "?" in url else ""
+    for _ in range(2):  # sometimes encoded twice
+        query = unquote(query)
+    own = split_host(host).owner or host
+    for match in _INNER_ADDRESS.finditer(query):
+        inner = host_of(match.group(0))
+        if inner and (split_host(inner).owner or inner) != own:
+            return inner
+    return ""
+
+
 def _flags(url: str, host: str) -> list[str]:
     flags = []
     try:
@@ -98,6 +116,9 @@ def _flags(url: str, host: str) -> list[str]:
         flags.append("punycode_possible_lookalike_letters")
     if any(ord(ch) > 127 for ch in host):
         flags.append("letters_from_another_alphabet_in_address")
+    inner = passes_on_to(url, host)
+    if inner:
+        flags.append(f"passes_you_on_to_{inner}")
     return flags
 
 
@@ -162,7 +183,9 @@ class _HtmlReader(HTMLParser):
         elif tag == "a" and self._href is not None:
             self.anchors.append((self._href, "".join(self._anchor_text).strip()))
             if self._href:
-                self.parts.append(f" [link: {self._href}]")  # make hidden destinations visible
+                # Make hidden destinations visible. The space after keeps the next words from
+                # being read as part of the address.
+                self.parts.append(f" {LINK_MARK_START}{self._href}] ")
             self._href = None
         elif tag in self.BREAKS:
             self.parts.append("\n")

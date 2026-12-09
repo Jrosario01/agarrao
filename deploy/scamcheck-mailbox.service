@@ -1,0 +1,20 @@
+# The scam checker's email channel as a background service for your user account.
+# It starts with the computer (once "linger" is on), restarts if it ever stops, and
+# picks up where it left off after sleep. Install: docs/email-setup.md, step 8.
+# Its log (no message content): journalctl --user -u scamcheck-mailbox
+
+[Unit]
+Description=Scam checker: answers the family's emails
+
+[Service]
+WorkingDirectory=%h/phishing-scam-investigator
+ExecStart=/usr/bin/uv run --frozen mailbox run
+Restart=always
+# Stopping it on purpose ends it with code 143 (the stop signal): that's a clean stop, not a failure.
+SuccessExitStatus=143
+RestartSec=30
+Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

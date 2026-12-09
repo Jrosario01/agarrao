@@ -30,9 +30,15 @@ _SIGNATURES = [
     (b"7z\xbc\xaf", "7-Zip archive"),
     (b"{\\rtf", "RTF document"),
 ]
+# How mail apps mark a forward: Gmail, Yahoo and Outlook use dashed lines, Apple Mail a
+# "Begin forwarded message:" line, Outlook a line of underscores or just a "From:" line
+# followed by "Sent:" (its HTML forwards use a drawn line, which leaves no text).
 _FORWARD_MARKER = re.compile(
-    r"-{2,}\s*(forwarded message|original message|mensaje reenviado|mensaje original)\s*-{2,}",
-    re.IGNORECASE,
+    r"-{2,}\s*(forwarded message|original message|mensaje reenviado|mensaje original)\s*-{2,}"
+    r"|^[ \t>]*(begin forwarded message|inicio del mensaje reenviado|mensaje reenviado)\s*:"
+    r"|^[ \t]*_{10,}[ \t]*\n\s*(from|de)\s*:"
+    r"|^[ \t>*]*(from|de)\s*:[^\n]*\n[ \t>*]*(sent|enviado|date|fecha)\s*:",
+    re.IGNORECASE | re.MULTILINE,
 )
 _FORWARDED_FROM = re.compile(r"^\s*(?:from|de)\s*:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
 _AUTH_RESULT = re.compile(r"\b(spf|dkim|dmarc)=(\w+)", re.IGNORECASE)
@@ -40,6 +46,10 @@ _AUTH_RESULT = re.compile(r"\b(spf|dkim|dmarc)=(\w+)", re.IGNORECASE)
 
 def load_email(raw: bytes) -> EmailMessage:
     return BytesParser(policy=policy.default).parsebytes(raw)
+
+
+def looks_forwarded(text: str) -> bool:
+    return _FORWARD_MARKER.search(text) is not None
 
 
 def real_file_type(head: bytes) -> str:
