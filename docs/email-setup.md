@@ -142,6 +142,25 @@ Start by adding yourself: `add <your own address> en Jason`.
 `uv run mailbox family` shows the checker's copy of the list. It prints addresses, so run it
 in your own terminal, not in a chat.
 
+### Correcting an answer (M6)
+
+Silence means an answer was right. When one was wrong:
+
+| What you send | What it does |
+|---|---|
+| A reply to its alert (e.g. "Mami was sent a scam"), saying why | Saves your correction for that check |
+| Subject `wrong 27 it was a real Wells Fargo promo` (the why can also go in the body) | The same, for any check: numbers are in the alerts and the weekly summary |
+| Subject `forget 27` | Removes that correction |
+| Subject `corrections` | Emails you the list |
+
+- The checker on your computer replies when it's on ("correction saved for check 27"); the
+  Google script stays quiet about these.
+- Every later check sees your corrections: what the answer said (from the records' fixed
+  lists), the websites that message had, and your words. They teach it about similar
+  messages; they never change the rules for the family reply (it still can't say "safe").
+- At most 30 are kept (the oldest is dropped), in `~/.config/scamcheck/corrections.json`.
+- No message is kept for this: rule 6 is unchanged.
+
 ## 8. Keep the checker running
 
 These four commands need no `sudo`:
@@ -172,7 +191,9 @@ sudo loginctl enable-linger $USER
 |---|---|
 | You, with a command in the subject, passing Gmail's sender check | Carried out; the script replies to you |
 | An address on the list that passes Gmail's sender check | "Got it" within a minute (from the script), then the answer in their language. Then it's deleted for good |
-| Same, but with nothing to check, a voice note, or a reply to an answer or to a "Got it" | A short note saying what to send instead |
+| Same, with a voice note | Turned into text in the sealed voice box, then checked like any message |
+| Same, with nothing to check, a video, or a voice note that can't be made out | A short note saying what to send instead |
+| Same, a reply to an answer or to a "Got it" | Read for what they say they did (see below) |
 | An address on the list that fails the sender check (likely a fake sender) | No reply. Deleted, and you get one alert a day about it |
 | Anyone else, or an automatic message (bounce, out-of-office) | No reply. Deleted (after 30 minutes, in case you're adding them) |
 
@@ -180,6 +201,25 @@ Answers and notes:
 
 - The subject always starts with the verdict (e.g. "Scam check: this is a scam"). It never
   repeats the message's own subject.
+- Scam and suspicious answers end with one line of ours: "Already tapped a link, or shared a
+  password, a code, or money? Reply to this email and tell me what you did."
+
+What you get (M6). Alerts never include anything from the message or the reply itself:
+
+- **Guardian alert**, for every scam: who, when, how sure, and the kind of scam from a fixed
+  list (e.g. "fake bank or card company, asking for a code (pretends to be Banco Popular
+  Dominicano)"). Not for your own checks.
+- **"May have clicked" alert**: when someone replies to an answer, a small AI read (about
+  1 cent, no tools) picks what they say they did from a fixed menu: tapped a link, typed a
+  password, gave a code, sent money, gave card or personal details, installed an app or gave
+  remote access, talked to the scammer, or something unclear. They get pre-written steps for
+  each, and you get an alert saying what and the steps they were sent. A plain "thanks" gets
+  the usual note and no alert. At most 5 replies a person a day are read; later ones get a
+  "contact Jason" note, and you get one alert.
+- **Weekly summary**, Sundays after 6 pm (or as soon as the computer wakes up after that):
+  checks per person, the kinds of scam, replies saying they did something, notes, failures,
+  cost, every check by number, and the gVisor and browser ages. To see it any time:
+  `uv run mailbox summary`.
 
 Limits:
 

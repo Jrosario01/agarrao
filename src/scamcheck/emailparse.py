@@ -17,6 +17,7 @@ from email.utils import getaddresses, parseaddr
 from .links import Link, find_links, read_html
 
 # A file's first bytes reveal its real type, whatever its name says.
+_HEIC_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"hevm", b"hevs", b"mif1", b"msf1"}
 _SIGNATURES = [
     (b"%PDF", "PDF document"),
     (b"\x89PNG", "PNG picture"),
@@ -58,6 +59,23 @@ def real_file_type(head: bytes) -> str:
             return name
     if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
         return "WEBP picture"
+    if head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+        return "WAV audio"
+    if head[4:8] == b"ftyp":  # Apple and MP4-style files: the brand says which kind
+        brand = head[8:12]
+        if brand in _HEIC_BRANDS:
+            return "HEIC picture"
+        if brand in {b"M4A ", b"M4B "}:
+            return "M4A audio"
+        return "MP4 or MOV video"
+    if head.startswith(b"OggS"):
+        return "Ogg audio"
+    if head.startswith(b"caff"):
+        return "CAF audio"
+    if head.startswith(b"#!AMR"):
+        return "AMR audio"
+    if head.startswith(b"ID3"):
+        return "MP3 audio"
     if head.lstrip().lower().startswith((b"<!doctype html", b"<html", b"<script", b"<svg")):
         return "web page or script (HTML/SVG)"
     return "unknown"

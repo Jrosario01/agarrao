@@ -101,7 +101,7 @@ def test_got_it_goes_once_to_a_verified_family_member(tmp_path):
     out = run_script(tmp_path, [message("a"), message("b", sender=TIO, auth=GMAIL_WITH_ARC)], runs=2)
     assert sorted(to(out)) == [MAMI, TIO]  # once each, though the script ran twice
     mami = next(m for m in out["sent"] if m["headers"]["To"] == MAMI)
-    assert mami["headers"]["Subject"] == "Revisión: recibido"
+    assert mami["headers"]["Subject"] == "Verificador: recibido"
     assert mami["headers"]["Auto-Submitted"] == "auto-replied"
     assert mami["headers"]["In-Reply-To"] == "<a@mail.example.org>"
     assert "pregúntele a Jason" in mami["body"]
@@ -171,7 +171,7 @@ def test_owner_adds_someone_from_their_phone(tmp_path):
     reply, got_it = out["sent"]
     assert reply["headers"]["To"] == OWNER and reply["headers"]["Subject"] == "Scam checker: added María José"
     assert "Spanish" in reply["body"]
-    assert got_it["headers"]["To"] == MARIA and got_it["headers"]["Subject"] == "Revisión: recibido"
+    assert got_it["headers"]["To"] == MARIA and got_it["headers"]["Subject"] == "Verificador: recibido"
 
 
 def test_a_message_ruled_out_earlier_counts_once_its_sender_is_added(tmp_path):
@@ -227,7 +227,10 @@ def test_script_and_checker_read_commands_the_same_way(tmp_path):
                 "list", "Help", "add maria@example.org fr Maria", "add maria es Maria",
                 "add <maria@example.org> es Maria", "add maria@example.org es Maria, Tio", "add maria@example.org es 123",
                 "remove maria@example.org now", "list everyone", "add maria@example.org es O'Neil-Peña Jr.",
-                "add a@b.c es " + "x" * 41, "add a@b.c es " + "x" * 40, 'add a@b"c.d es Maria', "add  a@b.c   es  Ana  Luz"]
+                "add a@b.c es " + "x" * 41, "add a@b.c es " + "x" * 40, 'add a@b"c.d es Maria', "add  a@b.c   es  Ana  Luz",
+                "wrong 27 it was a real Wells Fargo promo", "WRONG #27", "wrong", "wrong abc why", "wrong 1234567890 x",
+                "wrong ２７ x", "forget 27", "forget #27", "forget 27 please", "forget", "corrections", "corrections all",
+                "wrong 27   it   was  real"]
     out = run_script(tmp_path, parse=subjects)
     for subject, from_script in zip(subjects, out["parsed"], strict=True):
         try:
@@ -236,3 +239,20 @@ def test_script_and_checker_read_commands_the_same_way(tmp_path):
         except CommandError:
             ours = None
         assert from_script == ours, subject
+
+
+def test_corrections_are_left_to_the_checker(tmp_path):
+    out = run_script(tmp_path, [command("w", "wrong 27 it was a real promo", minutes_old=3),
+                                command("f", "forget 27", minutes_old=2), command("c", "corrections")], runs=2)
+    assert out["sent"] == []  # no help email and no "Got it": the checker replies
+
+
+def test_owners_reply_to_an_alert_gets_no_got_it(tmp_path):
+    out = run_script(tmp_path, [command("r", "Re: Scam checker: Mami was sent a scam")],
+                     family={**FAMILY, OWNER: {"language": "en", "name": "Jason"}})
+    assert out["sent"] == []
+
+
+def test_a_bad_correction_still_gets_help(tmp_path):
+    [reply] = run_script(tmp_path, [command("w", "wrong abc")])["sent"]
+    assert "Nothing was changed" in reply["body"] and "forget 27" in reply["body"]

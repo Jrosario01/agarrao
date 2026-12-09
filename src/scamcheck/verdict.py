@@ -4,8 +4,43 @@ from __future__ import annotations
 
 import re
 
+from .brands import BRANDS
 from .links import find_links
 from .safebrowsing import ADVISORY
+
+# Fixed lists for the owner's alerts and weekly summary (M6). The agent picks from them,
+# so nothing written in the message can reach the owner's email this way (rule 6).
+SCAM_KINDS = {
+    "fake_bank_or_card": "fake bank or card company",
+    "fake_delivery": "fake delivery or package fee",
+    "relative_in_trouble": "relative or friend in trouble needing money",
+    "account_problem": "fake account problem or locked account",
+    "prize_or_refund": "fake prize, refund, or lottery",
+    "tech_support": "fake tech support",
+    "government_or_police": "fake government, tax, or police",
+    "bill_or_service_cutoff": "fake bill or service cut-off",
+    "toll_or_fine": "fake toll or fine",
+    "job_or_investment": "fake job or investment",
+    "romance_or_new_friend": "romance or new \"friend\"",
+    "shopping_or_marketplace": "fake shop, sale, or buyer",
+    "other": "other",
+    "not_a_scam": "not a scam",
+}
+ASKS_FOR = {
+    "code": "a code",
+    "password": "a password",
+    "money": "money",
+    "gift_cards": "gift cards",
+    "card_details": "card details",
+    "personal_details": "personal details",
+    "install_app": "installing an app or remote access",
+    "call_number": "calling a number",
+    "tap_link": "tapping a link",
+    "reply": "a reply",
+    "open_attachment": "opening an attachment",
+}
+NO_BRAND = "none"
+BRAND_NAMES = tuple(brand.name for brand in BRANDS)
 
 VERDICT_SCHEMA = {
     "type": "object",
@@ -33,8 +68,16 @@ VERDICT_SCHEMA = {
         "family_reply": {"type": "string",
                          "description": "The reply for the family member: the verdict, then Why: with 2 to 4 short points, then what to do; under 150 words."},
         "language": {"type": "string", "enum": ["en", "es"]},
+        "scam_kind": {"type": "string", "enum": list(SCAM_KINDS),
+                      "description": "The kind of scam, for the owner's alert; not_a_scam if none."},
+        "asks_for": {"type": "array", "items": {"type": "string", "enum": list(ASKS_FOR)},
+                     "description": "What the message tries to get the person to give or do; empty if nothing."},
+        "pretends_to_be": {"type": "string", "enum": [*BRAND_NAMES, NO_BRAND],
+                           "description": "The company it claims to be from, only if it's on this list; "
+                                          "otherwise none."},
     },
-    "required": ["verdict", "confidence", "reasons", "evidence", "action", "family_reply", "language"],
+    "required": ["verdict", "confidence", "reasons", "evidence", "action", "family_reply", "language",
+                 "scam_kind", "asks_for", "pretends_to_be"],
     "additionalProperties": False,
 }
 
@@ -120,7 +163,33 @@ def incomplete_verdict(language: str, why: str) -> dict:
         "action": "Don't click anything or reply until it's confirmed some other way.",
         "family_reply": FALLBACK_REPLIES[language]["suspicious"],
         "language": language,
+        "scam_kind": "other",
+        "asks_for": [],
+        "pretends_to_be": NO_BRAND,
     }
+
+
+def owner_facts(verdict: dict) -> tuple[str, list[str], str]:
+    """(kind, asks_for, brand) from the fixed lists only; anything else is dropped. These go
+    into the records and the owner's emails, so they must never carry message text."""
+    kind = verdict.get("scam_kind")
+    kind = kind if kind in SCAM_KINDS else "other"
+    asks = verdict.get("asks_for")
+    asks = sorted({a for a in asks if a in ASKS_FOR}, key=list(ASKS_FOR).index) if isinstance(asks, list) else []
+    brand = verdict.get("pretends_to_be")
+    return kind, asks, brand if brand in BRAND_NAMES else ""
+
+
+def describe(kind: str, asks_for: list[str], brand: str = "") -> str:
+    """One line for the owner, e.g. "fake bank or card company, asking for a code (pretends to
+    be Banco Popular Dominicano)". Built only from the fixed lists."""
+    text = SCAM_KINDS.get(kind, "other")
+    asks = [ASKS_FOR[a] for a in asks_for if a in ASKS_FOR]
+    if asks:
+        text += ", asking for " + (", ".join(asks[:-1]) + " and " + asks[-1] if len(asks) > 1 else asks[0])
+    if brand in BRAND_NAMES:
+        text += f" (pretends to be {brand})"
+    return text
 
 
 def _source(name: str) -> str:

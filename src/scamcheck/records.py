@@ -35,12 +35,22 @@ CREATE TABLE IF NOT EXISTS messages (
     domains TEXT,
     cost REAL,
     late INTEGER,
-    credits TEXT                 -- credit lines a source requires, by name (e.g. google_safe_browsing)
+    credits TEXT,                -- credit lines a source requires, by name (e.g. google_safe_browsing)
+    kind TEXT,                   -- M6, from fixed lists only: the kind of scam; for a reply, what
+    asks_for TEXT,               --   they said they did. What the message asked for. The company
+    brand TEXT,                  --   it pretended to be (verified brand list names only).
+    about TEXT                   -- for a reply: the key of the check it answers, if known
 );
 CREATE TABLE IF NOT EXISTS sent (
     message_id TEXT PRIMARY KEY, -- the checker's replies and the family messages it handled,
                                  -- so a reply in the same conversation is recognised
-    at REAL NOT NULL
+    at REAL NOT NULL,
+    key TEXT                     -- which message (check) it belongs to
+);
+CREATE TABLE IF NOT EXISTS owner_sent (
+    message_id TEXT PRIMARY KEY, -- the checker's emails to the owner, so a reply to one is
+    at REAL NOT NULL,            -- recognised as the owner's feedback (M6)
+    key TEXT                     -- the check it's about (guardian alerts), or NULL
 );
 CREATE TABLE IF NOT EXISTS alerts (
     day TEXT NOT NULL, kind TEXT NOT NULL, about TEXT NOT NULL,
@@ -64,9 +74,11 @@ class Records:
         self.db = sqlite3.connect(path)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(_SCHEMA)
-        columns = {row[1] for row in self.db.execute("PRAGMA table_info(messages)")}
-        if "credits" not in columns:  # records made before this column existed
-            self.db.execute("ALTER TABLE messages ADD COLUMN credits TEXT")
+        for table, added in (("messages", ("credits", "kind", "asks_for", "brand", "about")), ("sent", ("key",))):
+            columns = {row[1] for row in self.db.execute(f"PRAGMA table_info({table})")}
+            for column in added:
+                if column not in columns:  # records made before this column existed
+                    self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
         path.chmod(0o600)
 
     def get(self, key: str) -> sqlite3.Row | None:
@@ -93,26 +105,92 @@ class Records:
                             (status, time.time(), key))
 
     def checked(self, key: str, *, verdict: str, confidence: str, domains: list[str], cost: float | None,
-                late: bool, credits: set[str]) -> None:
+                late: bool, credits: set[str], kind: str = "", asks_for: list[str] = (), brand: str = "") -> None:
         """The check is done and paid for: recorded before the answer is sent, so a failed
-        send never leads to paying for the same check again."""
+        send never leads to paying for the same check again. kind, asks_for and brand come
+        from fixed lists only (verdict.owner_facts)."""
         with self.db:
             self.db.execute(
                 "UPDATE messages SET status = 'replying', verdict = ?, confidence = ?, domains = ?, "
-                "cost = ?, late = ?, credits = ? WHERE key = ?",
-                (verdict, confidence, " ".join(sorted(domains)), cost, int(late), ",".join(sorted(credits)), key))
+                "cost = ?, late = ?, credits = ?, kind = ?, asks_for = ?, brand = ? WHERE key = ?",
+                (verdict, confidence, " ".join(sorted(domains)), cost, int(late), ",".join(sorted(credits)),
+                 kind, ",".join(asks_for), brand, key))
+
+    def reply_read(self, key: str, *, did: list[str], about: str | None, cost: float | None) -> None:
+        """A reply was read (M6): what they said they did, from the fixed menu only. Saved before
+        anything is sent, so a failed send never pays for reading it again."""
+        with self.db:
+            self.db.execute("UPDATE messages SET status = 'reply_read', kind = ?, about = ?, cost = ? WHERE key = ?",
+                            (",".join(did), about, cost, key))
+
+    def replies_today(self, member: str) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM messages WHERE day = ? AND member = ? "
+                               "AND status IN ('reply_read', 'replied')", (today(), member)).fetchone()[0]
+
+    def number(self, key: str) -> int | None:
+        """The check's short number for the owner ("check 27")."""
+        row = self.db.execute("SELECT rowid FROM messages WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def between(self, start: datetime, end: datetime) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT rowid AS number, * FROM messages WHERE received >= ? AND received < ? "
+                               "ORDER BY received", (start.timestamp(), end.timestamp())).fetchall()
 
     def notes_today(self, member: str) -> int:
         return self.db.execute("SELECT COUNT(*) FROM messages WHERE day = ? AND member = ? AND status = 'notice'",
                                (today(), member)).fetchone()[0]
 
-    def add_sent(self, message_id: str) -> None:
+    def add_sent(self, message_id: str, key: str = "") -> None:
         with self.db:
             self.db.execute("INSERT OR IGNORE INTO sent (message_id, at) VALUES (?, ?)", (message_id, time.time()))
+            if key:
+                self.db.execute("UPDATE sent SET key = ? WHERE message_id = ? AND key IS NULL", (key, message_id))
             self.db.execute("DELETE FROM sent WHERE at < ?", (time.time() - SENT_IDS_KEPT_DAYS * 86400,))
 
     def is_ours(self, message_id: str) -> bool:
         return self.db.execute("SELECT 1 FROM sent WHERE message_id = ?", (message_id,)).fetchone() is not None
+
+    def add_owner_sent(self, message_id: str, key: str = "") -> None:
+        with self.db:
+            self.db.execute("INSERT OR IGNORE INTO owner_sent (message_id, at, key) VALUES (?, ?, ?)",
+                            (message_id, time.time(), key or None))
+            self.db.execute("DELETE FROM owner_sent WHERE at < ?", (time.time() - SENT_IDS_KEPT_DAYS * 86400,))
+
+    def owner_email(self, message_ids: list[str]) -> tuple[bool, str | None]:
+        """(is it a reply to one of our emails to the owner, the check that email was about)."""
+        found = False
+        for message_id in message_ids:
+            row = self.db.execute("SELECT key FROM owner_sent WHERE message_id = ?", (message_id,)).fetchone()
+            if row is not None:
+                if row[0]:
+                    return True, row[0]
+                found = True
+        return found, None
+
+    def key_by_number(self, number: int) -> str | None:
+        """A finished check's key from its number; None if there's no such check."""
+        row = self.db.execute("SELECT key FROM messages WHERE rowid = ? AND verdict IS NOT NULL", (number,)).fetchone()
+        return row[0] if row else None
+
+    def key_for(self, message_ids: list[str]) -> str | None:
+        """The check a reply belongs to: the first of its referenced emails that we know."""
+        for message_id in message_ids:
+            row = self.db.execute("SELECT key FROM sent WHERE message_id = ? AND key IS NOT NULL",
+                                  (message_id,)).fetchone()
+            if row:
+                return row[0]
+        return None
+
+    def first_time(self, day: str, kind: str, about: str = "") -> bool:
+        """True the first time this (day, kind) is marked; e.g. the weekly summary for a week."""
+        with self.db:
+            cursor = self.db.execute("INSERT OR IGNORE INTO alerts (day, kind, about) VALUES (?, ?, ?)",
+                                     (day, kind, about))
+        return cursor.rowcount == 1
+
+    def forget(self, day: str, kind: str, about: str = "") -> None:
+        with self.db:
+            self.db.execute("DELETE FROM alerts WHERE day = ? AND kind = ? AND about = ?", (day, kind, about))
 
     def checks_today(self, member: str | None = None) -> int:
         marks = ",".join("?" * len(CHECKED))

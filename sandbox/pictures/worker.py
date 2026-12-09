@@ -22,9 +22,12 @@ import sys
 from io import BytesIO
 
 import zxingcpp
-from PIL import Image
+from PIL import Image, ImageOps
+from pillow_heif import register_heif_opener
 
-ALLOWED_FORMATS = ["PNG", "JPEG", "WEBP", "GIF"]
+# iPhone camera photos are HEIC. The decoder is registered only here, inside the box.
+register_heif_opener(thumbnails=False)
+ALLOWED_FORMATS = ["PNG", "JPEG", "WEBP", "GIF", "HEIF"]
 MAX_FILE_BYTES = 15 * 1024 * 1024  # 15 MB
 MAX_PIXELS = 40_000_000  # refuses "decompression bombs": tiny files that unpack into huge images
 MAX_SIDE = 1568  # longest side sent to the model; bigger costs more without reading better
@@ -54,7 +57,9 @@ def clean_copy(raw: bytes) -> bytes:
         # 2. Decode the pixels (first frame only, for animated GIFs).
         with Image.open(BytesIO(raw), formats=ALLOWED_FORMATS) as img:
             img.seek(0)
-            pixels = img.convert("RGB")
+            # Phones save which way up a photo was taken as a separate note in the file;
+            # turn the pixels upright before that note is left behind with everything else.
+            pixels = ImageOps.exif_transpose(img).convert("RGB")
     except NotAPicture:
         raise
     except Exception as error:  # Pillow raises many different errors for bad files

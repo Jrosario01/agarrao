@@ -25,7 +25,7 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 
-from . import images, sandbox
+from . import images, sandbox, voice
 from .net import USER_AGENT
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -138,7 +138,7 @@ def gvisor_line() -> tuple[bool, str]:
     from datetime import datetime
     runtimes = docker("info", "--format", "{{range $k, $v := .Runtimes}}{{$k}} {{end}}").stdout.split()
     if images.GVISOR_RUNTIME not in runtimes:
-        return False, "gVisor isn't registered with Docker: pictures can't be checked (see CLAUDE.md)"
+        return False, "gVisor isn't registered with Docker: pictures and voice notes can't be checked (see CLAUDE.md)"
     try:
         version = subprocess.run([str(GVISOR), "--version"], capture_output=True, text=True, timeout=10).stdout
         released = datetime.strptime(version.split("release-")[1][:8], "%Y%m%d")
@@ -318,6 +318,15 @@ def check() -> None:
                          timeout=60).stdout.split()
     report.line(bool(out) and "gvisor" in out[0], "pictures are decoded on gVisor's stand-in kernel", out[0] if out else "box didn't run")
     report.line(out[-1:] == ["network"], "the picture box has no network", " ".join(out[1:]) or "box didn't run")
+
+    print("   The sealed voice box")
+    args = voice.box_args("scamcheck-voice-check")
+    image = args.pop()
+    out = subprocess.run([*args, "--entrypoint", "python3", image, "-c", probe_box], capture_output=True, text=True,
+                         timeout=60).stdout.split()
+    report.line(bool(out) and "gvisor" in out[0], "voice notes are opened on gVisor's stand-in kernel",
+                out[0] if out else "box didn't run (build it: docker build -t scamcheck-voice:1 sandbox/voice)")
+    report.line(out[-1:] == ["network"], "the voice box has no network", " ".join(out[1:]) or "box didn't run")
     fresh, line = gvisor_line()
     report.line(fresh, "gVisor is installed and up to date", line)
 

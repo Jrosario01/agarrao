@@ -19,7 +19,7 @@ from email.utils import getaddresses
 from .domains import registered_domain
 from .emailparse import attachments, body_and_links, load_email, looks_forwarded, real_file_type
 from .family import Member
-from .intake import Evidence, from_email, from_screenshots
+from .intake import AUDIO_SUFFIXES, MAX_RECORDINGS, Evidence, from_email, from_screenshots, from_voice
 
 # The receiving mail server (Gmail) writes this name at the start of the authentication
 # results it adds on top of every arriving email.
@@ -29,7 +29,8 @@ MAX_SCREENSHOTS = 5
 # (sender, recipients, delivery trail, authentication) describes the family member, not
 # the suspicious message.
 _KEPT_HEADERS = {"subject", "date", "mime-version", "content-type", "content-transfer-encoding"}
-_AUDIO_SUFFIXES = (".opus", ".ogg", ".oga", ".m4a", ".mp3", ".aac", ".amr", ".wav", ".3gp")
+_AUDIO_SUFFIXES = tuple(sorted(AUDIO_SUFFIXES))
+_VIDEO_SUFFIXES = (".mov", ".mp4", ".m4v", ".avi", ".mkv", ".webm")
 _COMMENT = re.compile(r"\([^()]*\)")
 _METHODS = ("dmarc", "dkim", "spf")
 _MESSAGE_ID = re.compile(r"<[^<>\s]+>")
@@ -39,8 +40,16 @@ NOT_LISTED = "sender not on the family list"
 NOTE_FORWARDED = ("A family member emailed this to the checker. Their own email's sender details "
                   "and authentication results were removed: they describe the family member, not "
                   "the suspicious message. Any words the family member added are evidence too.")
+NOTE_PASTED = ("A family member wrote or pasted this into an email to the checker; it wasn't forwarded. "
+               "It may be a copy of a message they got, or them describing what happened. Their own "
+               "email's details were removed: they describe the family member, not the suspicious "
+               "message, so who first sent it can't be seen. Don't say it was forwarded.")
 NOTE_ATTACHED = ("A family member forwarded this email as an attachment, so its original headers "
                  "are included. Judge them like any other part of the message.")
+NOTE_VOICE = ("A family member emailed this voice note, turned into text by speech-to-text, which can "
+              "mishear names, numbers and web addresses. It may be them describing something that "
+              "happened to them, or a recording someone sent them (forwarded from WhatsApp). Any words "
+              "they wrote in the email, other attachments, and pictures come with it; they're evidence too.")
 NOTE_SCREENSHOT = ("A family member emailed this screenshot. Any words they wrote in the email, and "
                    "any other attachments, come after the picture(s); they're evidence too.")
 
@@ -163,9 +172,36 @@ def _attached_email(msg: EmailMessage) -> EmailMessage | None:
     return None
 
 
-def _parts(msg: EmailMessage) -> tuple[list[bytes], bool]:
-    """(picture files, any voice recording), judged by contents (names for recordings)."""
-    pictures, audio = [], False
+def _is_video(part: EmailMessage, name: str, kind: str) -> bool:
+    return (part.get_content_maintype() == "video" or name.endswith(_VIDEO_SUFFIXES)
+            or (kind == "MP4 or MOV video" and part.get_content_maintype() != "audio"))
+
+
+def _videos(msg: EmailMessage) -> int:
+    """How many videos (e.g. an iPhone screen recording): never opened, and not checked."""
+    count = 0
+    for part in msg.walk():
+        payload = None if part.is_multipart() else part.get_payload(decode=True)
+        if isinstance(payload, bytes):
+            name = (part.get_filename() or "").lower()
+            kind = real_file_type(payload[:32])
+            if not _is_recording(part, name, kind) and _is_video(part, name, kind):
+                count += 1
+    return count
+
+
+def _is_recording(part: EmailMessage, name: str, kind: str) -> bool:
+    """By its type, its name, or its first bytes (some phones send recordings with no type
+    or name). The voice box confirms it from the contents."""
+    return (part.get_content_maintype() == "audio" or name.endswith(_AUDIO_SUFFIXES)
+            or kind.endswith(" audio"))
+
+
+def _parts(msg: EmailMessage) -> tuple[list[bytes], list[bytes]]:
+    """(picture files, voice recordings). Pictures are judged by their contents here;
+    recordings by their type, name, or first bytes here, and by their contents in the
+    voice box."""
+    pictures, audio = [], []
     for part in msg.walk():
         if part.is_multipart():
             continue
@@ -173,10 +209,11 @@ def _parts(msg: EmailMessage) -> tuple[list[bytes], bool]:
         if not isinstance(payload, bytes):
             continue
         name = (part.get_filename() or "").lower()
-        if real_file_type(payload[:32]).endswith(" picture"):
+        kind = real_file_type(payload[:32])
+        if kind.endswith(" picture"):
             pictures.append(payload)
-        elif part.get_content_maintype() == "audio" or name.endswith(_AUDIO_SUFFIXES):
-            audio = True
+        elif _is_recording(part, name, kind):
+            audio.append(payload)
     return pictures, audio
 
 
@@ -184,6 +221,7 @@ def _other_attachments(msg: EmailMessage) -> list[dict]:
     """Attachments that aren't pictures or recordings: reported by fingerprint only (rule 4)."""
     return [item for item in attachments(msg)
             if not item["real_type_from_first_bytes"].endswith(" picture")
+            and not item["real_type_from_first_bytes"].endswith(" audio")
             and not item["claimed_type"].startswith("audio/")
             and not item["name"].lower().endswith(_AUDIO_SUFFIXES)]
 
@@ -218,10 +256,13 @@ def classify(raw: bytes, family: dict[str, Member], own_address: str, *,
         found.content, found.why = "attached_email", "email forwarded as an attachment"
     elif forwarded:
         found.content, found.why = "email", "forwarded email"
+    elif audio:
+        found.content, found.why = "voice", f"{min(len(audio), MAX_RECORDINGS)} voice note(s)" + (
+            f" and {min(len(pictures), MAX_SCREENSHOTS)} picture(s)" if pictures else "")
     elif pictures:
         found.content, found.why = "screenshot", f"{min(len(pictures), MAX_SCREENSHOTS)} screenshot(s)"
-    elif audio:
-        found.action, found.notice, found.why = "notice", "voice", "voice note (not supported yet)"
+    elif not text.strip() and _videos(msg):
+        found.action, found.notice, found.why = "notice", "video", "a video (can't be checked)"
     elif text.strip() or _other_attachments(msg):
         found.content, found.why = "email", "message written or pasted in the email"
     else:
@@ -230,22 +271,30 @@ def classify(raw: bytes, family: dict[str, Member], own_address: str, *,
 
 
 def evidence_for(incoming: Incoming, private_emails: set[str]) -> Evidence:
-    """The evidence for the agent. May raise PictureBoxUnavailable (try again later) or
-    CannotCheck (no readable picture)."""
+    """The evidence for the agent. May raise PictureBoxUnavailable or VoiceBoxUnavailable
+    (try again later), or CannotCheck (nothing readable; UnclearVoice and UnreadableVoice for
+    voice notes)."""
     msg = incoming.msg
     assert msg is not None and incoming.action == "check"
     if incoming.content == "attached_email":
         evidence = from_email(_attached_email(msg), "emailed message", private_emails=private_emails)
         evidence.notes.insert(0, NOTE_ATTACHED)
         return evidence
-    if incoming.content == "screenshot":
-        pictures, _ = _parts(msg)
+    if incoming.content in {"screenshot", "voice"}:
+        pictures, recordings = _parts(msg)
         words, _ = body_and_links(msg)
         others = _other_attachments(msg)
         if others:  # never opened: name, type and fingerprint only (rule 4)
             words += "\n\nOther attachments (never opened):\n" + "\n".join(
                 f"- {item['name']}: {item['real_type_from_first_bytes']}, {item['size_bytes']} bytes, "
                 f"fingerprint {item['sha256_fingerprint']}" for item in others)
+    if incoming.content == "voice":
+        evidence = from_voice(recordings, "emailed voice note", words=words, pictures=pictures[:MAX_SCREENSHOTS],
+                              language_hint=incoming.member.language, private_emails=private_emails)
+        evidence.known_fingerprints.update(item["sha256_fingerprint"] for item in others)
+        evidence.notes.insert(0, NOTE_VOICE)
+        return evidence
+    if incoming.content == "screenshot":
         evidence = from_screenshots(pictures[:MAX_SCREENSHOTS], "emailed screenshot", words=words,
                                     private_emails=private_emails)
         evidence.known_fingerprints.update(item["sha256_fingerprint"] for item in others)
@@ -253,8 +302,9 @@ def evidence_for(incoming: Incoming, private_emails: set[str]) -> Evidence:
         if len(pictures) > MAX_SCREENSHOTS:
             evidence.notes.append(f"Only the first {MAX_SCREENSHOTS} pictures are shown.")
         return evidence
+    forwarded = looks_forwarded(body_and_links(msg)[0])
     for name in {key.lower() for key in msg.keys()} - _KEPT_HEADERS:
         del msg[name]
     evidence = from_email(msg, "emailed message", private_emails=private_emails)
-    evidence.notes.insert(0, NOTE_FORWARDED)
+    evidence.notes.insert(0, NOTE_FORWARDED if forwarded else NOTE_PASTED)
     return evidence

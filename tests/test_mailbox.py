@@ -20,7 +20,7 @@ from scamcheck.commands import Command, CommandError
 from scamcheck.commands import parse as parse_command
 from scamcheck.family import FamilyListError, Member, parse
 from scamcheck.gmail import MessageUnreadable, Waiting, parse_fetch_line, quote, special_folders
-from scamcheck.incoming import (NOTE_ATTACHED, NOTE_FORWARDED, NOTE_SCREENSHOT, authentication_results,
+from scamcheck.incoming import (NOTE_ATTACHED, NOTE_FORWARDED, NOTE_PASTED, NOTE_SCREENSHOT, authentication_results,
                                 classify, sender_verified)
 from scamcheck.prompts import user_content
 from scamcheck.records import Records
@@ -116,6 +116,20 @@ class FakeMailbox:
         return [msg for msg in self.sent if msg["To"] == address]
 
 
+# A scam answer: the agent's reply plus our own "tell me what you did" line (M6).
+SCAM_ANSWER = {language: FALLBACK_REPLIES[language]["scam"] + "\n\n" + NOTICES[language]["tell_me"]
+               for language in ("en", "es")}
+
+
+def is_guardian(msg) -> bool:
+    return msg["To"] == OWNER and msg["Subject"].endswith("was sent a scam")
+
+
+def alerts(box) -> list:
+    """The owner's alerts other than the guardian alert sent with every scam answer (M6)."""
+    return [msg for msg in box.to(OWNER) if not is_guardian(msg)]
+
+
 def verdict_for(language="es", kind="scam"):
     return {"verdict": kind, "confidence": "high", "reasons": ["r"], "evidence": [], "action": "a",
             "family_reply": FALLBACK_REPLIES[language][kind], "language": language}
@@ -146,8 +160,33 @@ def setup(tmp_path):
 
     checker = service.Checker(mailbox=box, records=Records(tmp_path / "records.db"), family=dict(FAMILY),
                               owner_address=OWNER, owner_name="Jason", check_fn=fake_check,
-                              network_ok=lambda: True, vpn_ok=vpn_ok)
+                              network_ok=lambda: True, vpn_ok=vpn_ok, read_reply_fn=FakeReader(),
+                              weekly_summary=False, health=lambda: [])
     return checker, box, seen, outcomes
+
+
+class FakeReader:
+    """Stands in for the AI read of a family member's reply (M6). `answer`: the menu choices
+    to hand back (None: the read failed). `words`: what it was given."""
+
+    def __init__(self):
+        self.answer: list[str] | None = ["nothing_done"]
+        self.words: list[str] = []
+
+    async def __call__(self, words, model):
+        self.words.append(words)
+        if self.answer is None:
+            return None, {"outcome": "error_during_execution", "error": "APIError: boom"}
+        return list(self.answer), {"outcome": "success", "cost": 0.008}
+
+
+def test_pasted_text_is_not_called_forwarded(setup):
+    checker, box, seen, _ = setup
+    box.deliver(mail(body="BANRESERVAS: Su cuenta fue bloqueada. Confirme en https://banreservas-x.example.net",
+                     subject="mire esto"))
+    checker.poll_once()
+    [evidence] = seen
+    assert evidence.notes[0] == NOTE_PASTED and "wasn't forwarded" in evidence.notes[0]
 
 
 # Who gets answered
@@ -165,13 +204,13 @@ def test_forwarded_email_is_checked_and_answered_then_deleted(setup):
     assert "bank-alerts.example.net" in evidence.known_hosts
     assert {MAMI, TIO, CHECKER} <= evidence.private_emails
 
-    [reply] = box.sent
+    [reply] = box.to(MAMI)
     assert reply["To"] == MAMI and reply["From"] == CHECKER
     assert reply["Subject"] == SUBJECTS["es"]["scam"]  # our words, never the message's subject
     assert reply["In-Reply-To"] == "<abc123@mail.example.org>"
     assert reply["Auto-Submitted"] == "auto-replied"
     assert reply["Message-ID"].endswith("@example.com>")  # never this computer's name
-    assert reply.get_content().strip() == FALLBACK_REPLIES["es"]["scam"]
+    assert reply.get_content().strip() == SCAM_ANSWER["es"]
     assert box.removed == [key] and box.tidied == 1
     record = checker.records.get(key)
     assert (record["status"], record["verdict"], record["cost"], record["member"]) == ("answered", "scam", 0.04, "Mami")
@@ -235,7 +274,7 @@ def test_reply_goes_to_the_listed_address_not_reply_to(setup):
     checker, box, _, _ = setup
     box.deliver(mail(extra={"Reply-To": "someone-else@example.net"}))
     checker.poll_once()
-    assert [msg["To"] for msg in box.sent] == [MAMI]
+    assert [msg["To"] for msg in box.sent if not is_guardian(msg)] == [MAMI]
 
 
 # What the agent sees
@@ -281,10 +320,9 @@ def test_forwards_from_other_mail_apps_are_recognised(text):
 
 
 @pytest.mark.parametrize("raw, which", [
-    (mail(body="", subject="voice", audio=True), "voice"),
     (mail(body="", subject=""), "empty"),
 ])
-def test_voice_notes_and_empty_emails_get_a_fixed_note(setup, raw, which):
+def test_empty_emails_get_a_fixed_note(setup, raw, which):
     checker, box, seen, _ = setup
     box.deliver(raw)
     checker.poll_once()
@@ -336,8 +374,8 @@ def test_daily_limit_sends_one_note_and_one_alert(setup):
     checker.poll_once()
     assert len(seen) == 1
     replies = [msg.get_content().strip() for msg in box.to(MAMI)]
-    assert replies == [FALLBACK_REPLIES["es"]["scam"], notice("limit", "es", "Jason")]
-    assert len(box.to(OWNER)) == 1 and len(box.removed) == 3
+    assert replies == [SCAM_ANSWER["es"], notice("limit", "es", "Jason")]
+    assert len(alerts(box)) == 1 and len(box.removed) == 3
 
 
 def test_late_answers_say_sorry(setup):
@@ -369,7 +407,7 @@ def test_vpn_down_still_answers_and_tells_the_owner_once(setup):
     box.deliver(mail())
     box.deliver(mail())
     checker.poll_once()
-    assert len(seen) == 2 and len(box.to(MAMI)) == 2 and len(box.to(OWNER)) == 1
+    assert len(seen) == 2 and len(box.to(MAMI)) == 2 and len(alerts(box)) == 1
     assert waits == [service.VPN_WAIT_S, 0]  # only the first message waits for it
 
 
@@ -378,7 +416,7 @@ def test_optional_acknowledgment_comes_first(setup):
     checker.send_ack = True
     box.deliver(mail())
     checker.poll_once()
-    assert [msg.get_content().strip() for msg in box.sent] == [notice("ack", "es", "Jason"), FALLBACK_REPLIES["es"]["scam"]]
+    assert [msg.get_content().strip() for msg in box.to(MAMI)] == [notice("ack", "es", "Jason"), SCAM_ANSWER["es"]]
 
 
 # The texts themselves
@@ -509,7 +547,7 @@ def test_a_failed_send_never_pays_for_the_check_again(setup):
     checker._send_retry_at = 0  # the wait is over
     checker.poll_once()
     assert len(seen) == 2  # the second message only now, and the first wasn't checked again
-    assert [msg.get_content().strip() for msg in box.to(MAMI)] == [FALLBACK_REPLIES["es"]["scam"]] * 2
+    assert [msg.get_content().strip() for msg in box.to(MAMI)] == [SCAM_ANSWER["es"]] * 2
     assert box.removed == [key, other]
 
 
@@ -520,11 +558,12 @@ def test_after_a_restart_the_unsent_answer_goes_out_without_a_new_check(setup):
     checker.poll_once()
     box.refuse_sending = False
     restarted = service.Checker(mailbox=box, records=checker.records, family=dict(FAMILY), owner_address=OWNER,
-                                check_fn=checker.check_fn, network_ok=lambda: True, vpn_ok=checker.vpn_ok)
+                                check_fn=checker.check_fn, network_ok=lambda: True, vpn_ok=checker.vpn_ok,
+                                weekly_summary=False)
     restarted.poll_once()
     assert len(seen) == 1
     [reply] = box.to(MAMI)
-    assert reply.get_content().strip() == FALLBACK_REPLIES["es"]["scam"]
+    assert reply.get_content().strip() == SCAM_ANSWER["es"]
     assert checker.records.get(key)["status"] == "answered"
 
 
@@ -536,7 +575,7 @@ def test_a_message_gmail_wont_hand_over_doesnt_block_the_rest(setup):
     for _ in range(3):
         checker.poll_once()
     assert len(seen) == 1 and stuck in box.removed
-    assert len(box.to(OWNER)) == 1
+    assert len(alerts(box)) == 1
 
 
 def test_fixed_notes_have_a_daily_limit(setup):
@@ -553,7 +592,7 @@ def test_a_reply_to_an_answer_gets_a_note_not_a_check(setup):
     box.deliver(mail())
     checker.poll_once()
     answer_id = box.sent[0]["Message-ID"]
-    box.deliver(mail(body="Gracias!", subject="Re: Revisión", extra={"In-Reply-To": answer_id}))
+    box.deliver(mail(body="Gracias!", subject="Re: Verificador", extra={"In-Reply-To": answer_id}))
     checker.poll_once()
     assert len(seen) == 1
     assert box.sent[-1].get_content().strip() == notice("reply", "es", "Jason")
@@ -620,7 +659,7 @@ def test_a_reply_to_the_scripts_got_it_is_recognised(setup):
     checker, box, seen, _ = setup
     box.deliver(mail())  # its Message-ID is <abc123@mail.example.org>
     checker.poll_once()
-    box.deliver(mail(body="ok gracias", subject="Re: Revisión: recibido",
+    box.deliver(mail(body="ok gracias", subject="Re: Verificador: recibido",
                      extra={"References": "<abc123@mail.example.org> <ack-1@mail.gmail.example>"}))
     checker.poll_once()
     assert len(seen) == 1 and box.sent[-1].get_content().strip() == notice("reply", "es", "Jason")
@@ -632,7 +671,7 @@ def test_a_refused_address_doesnt_hold_up_anyone_else(setup):
     mami = box.deliver(mail())
     box.deliver(mail(sender=TIO, auth=PASS))
     checker.poll_once()
-    assert len(seen) == 2 and [m["To"] for m in box.sent] == [OWNER, TIO]
+    assert len(seen) == 2 and [m["To"] for m in box.sent if not is_guardian(m)] == [OWNER, TIO]
     assert checker.records.get(mami)["status"] == "failed" and mami in box.removed
 
 
@@ -665,7 +704,7 @@ def test_owner_adds_someone_and_their_waiting_message_is_answered(setup, family_
     assert family_file.stat().st_mode & 0o777 == 0o600
     assert len(seen) == 1 and len(box.to(MARIA)) == 1 and first in box.removed
     assert order not in box.removed  # kept a while so the Google script sees it too
-    assert box.to(OWNER) == []  # the Google script replies to commands, not this side
+    assert alerts(box) == []  # the Google script replies to commands, not this side
 
 
 def test_a_command_is_carried_out_once_and_deleted_later(setup, family_file):

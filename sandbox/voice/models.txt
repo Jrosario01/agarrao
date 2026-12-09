@@ -1,0 +1,14 @@
+# Whisper models for the voice box, pinned to an exact version (commit) with a SHA-256
+# fingerprint for every file. fetch_model.py refuses anything that doesn't match.
+# The turbo model.bin fingerprint is the same in two independent copies on Hugging Face
+# (dropbox-dash/faster-whisper-large-v3-turbo and deepdml/faster-whisper-large-v3-turbo-ct2).
+# name   repo                                         commit                                    file                      sha256
+small    Systran/faster-whisper-small                 536b0662742c02347bc0e980a01041f333bce120  model.bin                 3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671
+small    Systran/faster-whisper-small                 536b0662742c02347bc0e980a01041f333bce120  config.json               b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828
+small    Systran/faster-whisper-small                 536b0662742c02347bc0e980a01041f333bce120  tokenizer.json            fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab
+small    Systran/faster-whisper-small                 536b0662742c02347bc0e980a01041f333bce120  vocabulary.txt            34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913
+turbo    dropbox-dash/faster-whisper-large-v3-turbo   0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf  model.bin                 e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da
+turbo    dropbox-dash/faster-whisper-large-v3-turbo   0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf  config.json               b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e
+turbo    dropbox-dash/faster-whisper-large-v3-turbo   0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf  preprocessor_config.json  7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711
+turbo    dropbox-dash/faster-whisper-large-v3-turbo   0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf  tokenizer.json            297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd
+turbo    dropbox-dash/faster-whisper-large-v3-turbo   0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf  vocabulary.json           c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1

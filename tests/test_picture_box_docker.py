@@ -6,6 +6,7 @@ from io import BytesIO
 import pytest
 from helpers import qr_png
 from PIL import Image
+from test_iphone import heic, sideways_jpeg
 
 from scamcheck import images
 
@@ -51,3 +52,10 @@ def test_box_runs_on_gvisor_not_this_computers_kernel():
     out = subprocess.run([*args, "--entrypoint", "python3", image, "-c", "import os; print(os.uname().release)"],
                          capture_output=True, text=True, timeout=60).stdout
     assert "gvisor" in out
+
+
+def test_real_box_reads_iphone_photos_and_turns_them_upright():
+    heic_result, sideways = images.clean_many([heic((320, 240), "red"), sideways_jpeg()])
+    clean = Image.open(BytesIO(heic_result.png))
+    assert clean.format == "PNG" and clean.size == (320, 240) and clean.getpixel((10, 10))[0] > 200
+    assert Image.open(BytesIO(sideways.png)).size == (300, 400)

@@ -65,7 +65,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         prog="investigate", description="Check a suspicious email, text, or screenshot for scams."
     )
-    parser.add_argument("file", type=Path, help="an .eml email file, a .txt text file, or a picture")
+    parser.add_argument("file", type=Path, help="an .eml email file, a .txt text file, a picture, or a voice note")
     parser.add_argument("--lang", choices=["en", "es"], default="en", help="language of the family reply")
     parser.add_argument("--practice", action="store_true",
                         help=f"practice run on the cheap model ({PRACTICE_MODEL}); testing only, not for real checks")
@@ -78,7 +78,7 @@ def main() -> None:
         sys.exit("ANTHROPIC_API_KEY is not set. Run: cp .env.example .env  then add your key.")
 
     try:
-        evidence = load(args.file)
+        evidence = load(args.file, language_hint=args.lang)
     except CannotCheck as error:
         sys.exit(f"Can't check that file: {error}")
 

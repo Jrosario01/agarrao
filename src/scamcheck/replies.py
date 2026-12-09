@@ -26,8 +26,14 @@ NOTICES = {
         "empty": "I didn't find a message to check.\n"
         "Forward the suspicious email to this address, or attach a screenshot of the text or "
         "WhatsApp message.",
-        "voice": "I can't listen to voice notes yet.\n"
-        "Please send a screenshot of the message, or type what it said.\n"
+        "voice": "I couldn't make out the voice note clearly.\n"
+        "Please type what it said, or send a screenshot of the message.\n"
+        "Until then, don't click, call, or reply to anything in it.",
+        "voice_unreadable": "I couldn't play the voice note you sent.\n"
+        "Please try sending it again, or type what it said.\n"
+        "Until then, don't click, call, or reply to anything in it.",
+        "video": "I can't watch videos.\n"
+        "Please send a screenshot of the message instead, or a voice note telling me what happened.\n"
         "Until then, don't click, call, or reply to anything in it.",
         "unreadable": "I couldn't read the picture you sent.\n"
         "Please try another screenshot.\n"
@@ -38,21 +44,33 @@ NOTICES = {
         "failed": "I couldn't finish checking this message.\n"
         "Until it's confirmed some other way, don't click, call, or reply to anything in it.\n"
         "{owner_cap} has been told.",
-        "reply": "Thanks for your reply. I'm an automatic checker, so I can't read replies.\n"
+        "reply": "Thanks for your reply. I'm an automatic checker.\n"
         "To check another message, forward it to me or send a screenshot.\n"
-        "If you already clicked a link or shared a password or code, contact {owner} now.",
+        "If you already tapped a link, or shared a password, a code, or money, reply and tell me what "
+        "you did, or contact {owner} now.",
+        "reply_unread": "Thanks for your reply. I couldn't read it right now.\n"
+        "If you already tapped a link, or shared a password, a code, or money, contact {owner} now.",
+        # Added by our code to every scam or suspicious answer (M6, "I already clicked").
+        "tell_me": "Already tapped a link, or shared a password, a code, or money? Reply to this email "
+        "and tell me what you did (never the password or code itself).",
         "late": "(Sorry for the slow answer: the checker was offline when your message arrived.)",
     },
     "es": {  # Dominican Spanish, "usted"
         "ack": "Recibido, lo estoy revisando.\n"
         "Hasta que reciba mi respuesta, no toque, no llame ni responda a nada de ese mensaje.\n"
-        "Si la respuesta tarda más de 10 minutos, puede que el revisador esté apagado: le "
+        "Si la respuesta tarda más de 10 minutos, puede que el verificador esté apagado: le "
         "responderá cuando vuelva. Si es urgente, pregúntele a {owner}.",
         "empty": "No encontré ningún mensaje para revisar.\n"
         "Reenvíe el correo sospechoso a esta dirección, o adjunte una captura de pantalla del "
         "mensaje de texto o de WhatsApp.",
-        "voice": "Todavía no puedo escuchar notas de voz.\n"
-        "Por favor envíe una captura de pantalla del mensaje, o escriba lo que decía.\n"
+        "voice": "No pude entender bien la nota de voz.\n"
+        "Por favor escriba lo que decía, o envíe una captura de pantalla del mensaje.\n"
+        "Mientras tanto, no toque, no llame ni responda a nada de ese mensaje.",
+        "voice_unreadable": "No pude escuchar la nota de voz que me envió.\n"
+        "Por favor intente enviarla de nuevo, o escriba lo que decía.\n"
+        "Mientras tanto, no toque, no llame ni responda a nada de ese mensaje.",
+        "video": "No puedo ver videos.\n"
+        "Por favor envíe una captura de pantalla del mensaje, o una nota de voz contándome lo que pasó.\n"
         "Mientras tanto, no toque, no llame ni responda a nada de ese mensaje.",
         "unreadable": "No pude leer la imagen que me envió.\n"
         "Por favor intente con otra captura de pantalla.\n"
@@ -63,11 +81,15 @@ NOTICES = {
         "failed": "No pude terminar de revisar este mensaje.\n"
         "Hasta que se confirme de otra forma, no toque, no llame ni responda a nada de ese mensaje.\n"
         "Ya le avisé a {owner}.",
-        "reply": "Gracias por su respuesta. Soy un revisador automático, así que no puedo leer "
-        "respuestas.\n"
+        "reply": "Gracias por su respuesta. Soy un verificador automático.\n"
         "Para revisar otro mensaje, reenvíemelo o envíe una captura de pantalla.\n"
-        "Si ya tocó un enlace o compartió una contraseña o un código, comuníquese con {owner} ahora.",
-        "late": "(Disculpe la demora: el revisador estaba apagado cuando llegó su mensaje.)",
+        "Si ya tocó un enlace, o dio una contraseña, un código o dinero, respóndame y cuénteme lo que "
+        "hizo, o comuníquese con {owner} ahora.",
+        "reply_unread": "Gracias por su respuesta. No pude leerla en este momento.\n"
+        "Si ya tocó un enlace, o dio una contraseña, un código o dinero, comuníquese con {owner} ahora.",
+        "tell_me": "¿Ya tocó un enlace, o dio una contraseña, un código o dinero? Responda a este correo "
+        "y cuénteme lo que hizo (nunca la contraseña ni el código).",
+        "late": "(Disculpe la demora: el verificador estaba apagado cuando llegó su mensaje.)",
     },
 }
 # Subjects are always our own words, never the message's (a scam's subject repeated from the
@@ -76,10 +98,10 @@ NOTICES = {
 SUBJECTS = {
     "en": {"scam": "Scam check: this is a scam", "suspicious": "Scam check: this looks suspicious",
            "no_signs_found": "Scam check: no signs of a scam found", "ack": "Scam check: got it",
-           "note": "Scam check"},
-    "es": {"scam": "Revisión: esto es una estafa", "suspicious": "Revisión: esto parece sospechoso",
-           "no_signs_found": "Revisión: no encontré señales de estafa", "ack": "Revisión: recibido",
-           "note": "Revisión de estafa"},
+           "note": "Scam check", "steps": "Scam check: what to do now"},
+    "es": {"scam": "Verificador: esto es una estafa", "suspicious": "Verificador: esto parece sospechoso",
+           "no_signs_found": "Verificador: no encontré señales de estafa", "ack": "Verificador: recibido",
+           "note": "Verificador de estafas", "steps": "Verificador: qué hacer ahora"},
 }
 ALERT_SUBJECT = "Scam checker: "
 _MESSAGE_ID = re.compile(r"<[^<>\s]{1,250}>")

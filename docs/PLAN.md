@@ -92,7 +92,7 @@ One structured result per investigation:
 - **Isolated browser:** Playwright inside a Docker container, with its traffic routed through Proton VPN (the owner's existing paid plan, US servers, WireGuard) in the Gluetun container. No added cost.
 - **Storage:** SQLite for verdict records.
 - **Secrets:** environment variables in a `.env` file that is never committed.
-- **Voice notes:** Whisper (open-source speech-to-text), run locally so transcription costs nothing per message. Use a small model size that fits the host's memory.
+- **Voice notes:** Whisper (open-source speech-to-text), run locally so transcription costs nothing per message. Model: large-v3-turbo (chosen over `small` by test on 2026-12-09: small garbled Spanish; turbo fits in 4 GB and takes about 12 s for a short note).
 - **QR codes:** an open-source QR decoding library.
 
 ### Hosting: no new spending
@@ -167,7 +167,7 @@ Each milestone ends with something that runs.
 - Guardian alert: the owner is notified when a family member gets a `scam` verdict.
 - "I already clicked" flow: if the person replies that they clicked or shared something, the agent walks them through the next steps and alerts the owner.
 - Weekly summary for the owner.
-- **Feedback loop.** The owner can mark any verdict right or wrong from his report. Wrong verdicts are saved, with personal details removed, as new test samples for the scorecard.
+- **Feedback loop.** Owner decision (2026-12-09): silence means an answer was right. The owner corrects a wrong one by replying to its alert, or by emailing "wrong <check number> <why>"; every later check sees the correction (what the answer said, the websites in that message, and the owner's reason). No message is kept for this, so the privacy rule is unchanged. Saving wrong verdicts as test samples was dropped: it would mean keeping family messages after the reply.
 - **Done when:** all three work end to end with a test family member.
 
 ### M7. Publish

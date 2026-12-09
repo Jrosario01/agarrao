@@ -15,17 +15,23 @@ from .emailparse import attachments, body_and_links, load_email, real_file_type
 from .images import CleanPicture, NotAPicture, PictureBoxUnavailable, clean_many, clean_one
 from .links import Link, find_links
 from .phones import find_phones
+from .voice import NotARecording, Transcript, VoiceBoxUnavailable, transcribe
 
 PICTURE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 MAX_TEXT_CHARS = 30_000  # very long messages are cut, to cap the cost of one check
 MAX_EMAIL_PICTURES = 10
+AUDIO_SUFFIXES = {".opus", ".ogg", ".oga", ".m4a", ".mp3", ".aac", ".amr", ".wav", ".3gp", ".caf", ".webm",
+                  ".flac"}
+MAX_RECORDINGS = 3
+VOICE_BOX_MISSING = ("The voice checker isn't available. Is Docker running? Build it with: "
+                     "docker build -t scamcheck-voice:1 sandbox/voice")
 PICTURE_BOX_MISSING = ("The picture checker isn't available. Is Docker running? Build it with: "
                        "docker build -t scamcheck-pictures:1 sandbox/pictures")
 
 
 @dataclass
 class Evidence:
-    kind: str  # "email", "text", or "screenshot"
+    kind: str  # "email", "text", "screenshot", or "voice"
     source_name: str
     text: str = ""
     pictures: list[bytes] = field(default_factory=list)  # clean PNG copies only
@@ -78,6 +84,14 @@ _RECIPIENT_HEADERS = ("To", "Cc", "Bcc", "Delivered-To", "X-Original-To")
 
 class CannotCheck(ValueError):
     pass
+
+
+class UnreadableVoice(CannotCheck):
+    """None of the attached recordings could be played."""
+
+
+class UnclearVoice(CannotCheck):
+    """Speech-to-text couldn't make out any of the recordings clearly."""
 
 
 def _cap(evidence: Evidence) -> None:
@@ -165,7 +179,56 @@ def from_screenshots(raws: list[bytes], source_name: str, *, words: str = "",
     return evidence
 
 
-def load(path: Path) -> Evidence:
+def _transcript_block(number: int, total: int, transcript: Transcript) -> str:
+    language = {"en": "English", "es": "Spanish"}[transcript.language]
+    length = f"{transcript.seconds:.0f} seconds"
+    if transcript.cut_off:
+        length += ", only the first five minutes were transcribed"
+    caution = "" if transcript.clear else "; speech-to-text wasn't confident, so parts may be wrong"
+    label = f"Voice note {number}" if total > 1 else "Voice note"
+    return f'{label} ({language}, {length}{caution}), as transcribed:\n"{transcript.text}"'
+
+
+def from_voice(raws: list[bytes], source_name: str, *, words: str = "", pictures: list[bytes] = (),
+               language_hint: str = "es", private_emails: set[str] = frozenset()) -> Evidence:
+    """Evidence from voice notes: their transcripts, any words written in the same email,
+    and any pictures sent with them (shown like screenshots).
+
+    Raises VoiceBoxUnavailable if the voice box can't run (try again later), UnreadableVoice
+    if none of the files is a recording that can be played, and UnclearVoice if none could
+    be made out clearly. The transcripts live only in this evidence (rule 6).
+    """
+    transcripts: list[Transcript] = []
+    refused = 0
+    for raw in raws[:MAX_RECORDINGS]:
+        try:
+            transcripts.append(transcribe(raw, language_hint))
+        except NotARecording:
+            refused += 1
+    if not transcripts:
+        raise UnreadableVoice("none of the attached files is a recording that can be played")
+    if not any(transcript.clear for transcript in transcripts):
+        raise UnclearVoice("the recording couldn't be made out clearly")
+    text = "\n\n".join(_transcript_block(number, len(transcripts), transcript)
+                        for number, transcript in enumerate(transcripts, 1))
+    if words.strip():
+        text += "\n\nWords written in the email that came with the voice note:\n" + words.strip()
+    clean = [result for result in clean_many(list(pictures), read_codes=True) if isinstance(result, CleanPicture)] \
+        if pictures else []
+    evidence = Evidence(kind="screenshot" if clean else "voice", source_name=source_name, text=text,
+                        pictures=[picture.png for picture in clean],
+                        picture_codes=[picture.codes for picture in clean], private_emails=set(private_emails))
+    if refused:
+        evidence.notes.append(f"{refused} of the attached files weren't recordings that could be played, "
+                              "so they were left out.")
+    if len(raws) > MAX_RECORDINGS:
+        evidence.notes.append(f"Only the first {MAX_RECORDINGS} voice notes were transcribed.")
+    _cap(evidence)
+    evidence.remember_text(evidence.text)
+    return evidence
+
+
+def load(path: Path, language_hint: str = "es") -> Evidence:
     if not path.is_file():
         raise CannotCheck(f"No file at {path}")
     raw = path.read_bytes()
@@ -183,6 +246,12 @@ def load(path: Path) -> Evidence:
 
     if suffix == ".eml":
         return from_email(load_email(raw), path.name)
+
+    if suffix in AUDIO_SUFFIXES:
+        try:
+            return from_voice([raw], path.name, language_hint=language_hint)
+        except VoiceBoxUnavailable:
+            raise CannotCheck(VOICE_BOX_MISSING) from None
 
     text = raw.decode("utf-8", errors="replace")
     evidence = Evidence(kind="text", source_name=path.name, text=text, links=find_links(text))

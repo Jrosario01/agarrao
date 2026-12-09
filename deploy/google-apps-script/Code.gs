@@ -4,7 +4,9 @@
  *   1. The owner's commands, emailed from their phone with the instruction in the subject:
  *        add maria@example.com es Maria    remove maria@example.com    list    help
  *      It keeps its own copy of the list and replies to the owner. The checker on the
- *      computer reads the same emails (src/scamcheck/commands.py, same rules).
+ *      computer reads the same emails (src/scamcheck/commands.py, same rules). Corrections
+ *      (wrong 27 why, forget 27, corrections) and the owner's replies to the checker's
+ *      emails are the checker's alone: this script stays quiet about them.
  *   2. The instant "Got it" to someone on the list, only after Gmail's sender check passes
  *      (the same rules as src/scamcheck/incoming.py), at most 15 a day per address.
  *   3. An alert to the owner when a message from someone on the list has waited 10 minutes.
@@ -21,7 +23,9 @@ const ACK_WITHIN_MINUTES = 30; // older than this (e.g. right after setup): no "
 const MAX_ACKS_PER_DAY = 15; // per address, so a taken-over account can't make it send a flood
 const MAX_LOOKS_PER_RUN = 25; // headers read per run, so a pile of junk can't use up Google's time limit
 const AUTHSERV = 'mx.google.com';
-const KEYWORDS = ['add', 'remove', 'list', 'help'];
+const KEYWORDS = ['add', 'remove', 'list', 'help', 'wrong', 'forget', 'corrections'];
+const CHECKER_ONLY = ['wrong', 'forget', 'corrections']; // the checker on the computer answers these
+const REPLY_TO_CHECKER = /^\s*(?:(?:re|aw|sv|rv|res|r|antw|odp)\s*:\s*)+scam checker:/i;
 const ADDRESS = /^[^@\s,<>"';]+@[^@\s,<>"';]+\.[^@\s,<>"';]+$/;
 const NAME = /^\p{L}[\p{L}\p{N} .'\-]{0,39}$/u;
 const HEADERS = ['From', 'Subject', 'Authentication-Results', 'Message-ID', 'Auto-Submitted', 'Precedence',
@@ -30,17 +34,21 @@ const USAGE = 'Put the instruction in the subject line:\n' +
   '  add name@example.com es Maria   (es = Spanish, en = English; the name is optional)\n' +
   '  remove name@example.com\n' +
   '  list\n' +
-  'The same name on two addresses means one person (they share a daily limit).';
+  'The same name on two addresses means one person (they share a daily limit).\n\n' +
+  'Correcting answers (the checker replies when it is on). Silence means an answer was right:\n' +
+  '  reply to an alert and say why it was wrong, or: wrong 27 why it was wrong\n' +
+  '  forget 27      (undo that correction)\n' +
+  '  corrections    (see them)';
 
 function ack_(language, owner) {
   // Same words as NOTICES["ack"] in src/scamcheck/replies.py (a test checks).
   if (language === 'es') {
     return {
-      subject: 'Revisión: recibido',
+      subject: 'Verificador: recibido',
       body: [
         `Recibido, lo estoy revisando.`,
         `Hasta que reciba mi respuesta, no toque, no llame ni responda a nada de ese mensaje.`,
-        `Si la respuesta tarda más de 10 minutos, puede que el revisador esté apagado: le responderá cuando vuelva. Si es urgente, pregúntele a ${owner}.`,
+        `Si la respuesta tarda más de 10 minutos, puede que el verificador esté apagado: le responderá cuando vuelva. Si es urgente, pregúntele a ${owner}.`,
       ].join('\n'),
     };
   }
@@ -74,10 +82,11 @@ function checkInbox() {
     looked.sort((a, b) => a.at - b.at);
     // The owner's commands first, so someone just added is recognised below.
     for (const m of looked) {
-      if (!isOwnerCommand_(m.headers, owner)) continue;
+      const replyToChecker = isOwnerReplyToChecker_(m.headers, owner);
+      if (!isOwnerCommand_(m.headers, owner) && !replyToChecker) continue;
       m.command = true;
       state.seen.add(m.id);
-      if (state.done.has(m.id)) continue;
+      if (replyToChecker || state.done.has(m.id)) continue; // the checker handles replies to its emails
       state.done.add(m.id); // before replying: if anything fails later, it isn't done twice
       runCommand_(header_(m.headers, 'Subject'), state, owner);
     }
@@ -132,10 +141,23 @@ function isOwnerCommand_(headers, owner) {
   return address === owner && authenticated_(header_(headers, 'Authentication-Results'), owner.split('@')[1]);
 }
 
+function isOwnerReplyToChecker_(headers, owner) {
+  if (!REPLY_TO_CHECKER.test(header_(headers, 'Subject')) || isAutomatic_(headers)) return false;
+  return singleSender_(headers) === owner && authenticated_(header_(headers, 'Authentication-Results'), owner.split('@')[1]);
+}
+
 function parseCommand_(subject) {
   const words = subject.trim().split(/\s+/).filter(Boolean);
   const action = (words[0] || '').toLowerCase();
-  if (action === 'list' || action === 'help') return words.length === 1 ? { action } : null;
+  if (['list', 'help', 'corrections'].includes(action)) return words.length === 1 ? { action } : null;
+  if (action === 'wrong' || action === 'forget') {
+    const number = /^#?([0-9]{1,9})$/.exec(words[1] || '');
+    if (!number || (action === 'forget' && words.length !== 2)) return null;
+    const command = { action, number: parseInt(number[1], 10) };
+    const text = words.slice(2).join(' ');
+    if (text) command.text = text;
+    return command;
+  }
   const address = (words[1] || '').toLowerCase();
   if (!['add', 'remove'].includes(action) || !ADDRESS.test(address)) return null;
   if (action === 'remove') return words.length === 2 ? { action, address } : null;
@@ -150,6 +172,8 @@ function runCommand_(subject, state, owner) {
   const languageName = l => (l === 'es' ? 'Spanish' : 'English');
   if (!command) {
     sendPlain_(owner, 'Scam checker: command not understood', `Nothing was changed.\n\n${USAGE}`, '');
+  } else if (CHECKER_ONLY.includes(command.action)) {
+    // The checker on the computer carries it out and replies when it is on.
   } else if (command.action === 'add') {
     state.family[command.address] = { language: command.language, name: command.name };
     state.seen.clear(); // their messages from before this may now count
