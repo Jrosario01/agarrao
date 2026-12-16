@@ -1,11 +1,8 @@
 # Scam checker: how to use it / Cómo usarlo
 
-For family and friends. Before sending this to anyone, fill in the checker's address where it
-says **[checker's address]**. Their own address must be on the list first (see
-`docs/email-setup.md`, section 7). Steps confirmed so far: Android, voice note shared from
-WhatsApp to Gmail (2026-12-09). The iPhone steps are from WhatsApp's and Apple's help pages
-and haven't been tried on a real iPhone yet: when the first iPhone user sends something,
-ask whether the button names matched.
+For family and friends. Before sending it, fill in the checker's address and your name where it
+says **[checker's address]** and **[your name]**. Their address must be on the list first (see
+[email-setup.md](email-setup.md)).
 
 ---
 
@@ -53,8 +50,8 @@ three dots, tap **Share**, choose **Mail**.
 - It can't watch videos. Send a screenshot or a voice note instead.
 - Already tapped a link, or shared a password, a code, or money? Reply to the checker's answer
   and say what you did (never the password or code itself). You'll get steps right away, and
-  Jason is told. If it's urgent, call Jason too.
-- If a step looks different on your phone, call Jason.
+  **[your name]** is told. If it's urgent, call **[your name]** too.
+- If a step looks different on your phone, call **[your name]**.
 
 ---
 
@@ -104,5 +101,5 @@ toque **Compartir** y elija **Mail**.
 - No puede ver videos. Envíe una captura de pantalla o una nota de voz.
 - ¿Ya tocó un enlace, o dio una contraseña, un código o dinero? Responda a la respuesta del
   verificador y cuéntele lo que hizo (nunca la contraseña ni el código). Le llegarán los pasos
-  a seguir enseguida, y Jason se entera. Si es urgente, llame a Jason también.
-- Si algún paso se ve diferente en su teléfono, llame a Jason.
+  a seguir enseguida, y **[your name]** se entera. Si es urgente, llame a **[your name]** también.
+- Si algún paso se ve diferente en su teléfono, llame a **[your name]**.

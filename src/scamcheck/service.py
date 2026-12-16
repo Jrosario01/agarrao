@@ -98,6 +98,11 @@ def internet_ok() -> bool:
         return False
 
 
+def vpn_set_up() -> bool:
+    """Is a VPN key in .env? Without one, the checker runs without opening links (the VPN is optional)."""
+    return bool(os.environ.get("WIREGUARD_PRIVATE_KEY", "").strip())
+
+
 async def wait_for_vpn(seconds: float = VPN_WAIT_S) -> bool:
     deadline = time.monotonic() + seconds
     while True:
@@ -125,6 +130,7 @@ class Checker:
     check_fn: CheckFn = check
     network_ok: Callable[[], bool] = internet_ok
     vpn_ok: Callable[[float], Awaitable[bool]] = wait_for_vpn
+    use_vpn: bool = True  # False when no VPN is set up: links are never opened, and no waiting or alerts about it
     read_reply_fn: Callable[[str, str], Awaitable[tuple[list[str] | None, dict]]] = read_reply
     weekly_summary: bool = True  # the owner's Sunday email (M6)
     health: Callable[[], list[str]] = lambda: checker_health()
@@ -346,7 +352,9 @@ class Checker:
         # Just woken up: give the VPN gateway a minute to reconnect. If it was already down a
         # moment ago, don't make every waiting message sit through that minute again.
         recently_down = time.monotonic() - self._vpn_down_since < 5 * 60 if self._vpn_down_since else False
-        if asyncio.run(self.vpn_ok(0 if recently_down else VPN_WAIT_S)):
+        if not self.use_vpn:
+            pass  # set up without a VPN: links are never opened, which is expected, not a fault
+        elif asyncio.run(self.vpn_ok(0 if recently_down else VPN_WAIT_S)):
             self._vpn_down_since = 0.0
         else:
             self._vpn_down_since = self._vpn_down_since if recently_down else time.monotonic()
@@ -770,14 +778,20 @@ def main() -> None:
             print("Sent a test alert to OWNER_ALERT_ADDRESS: check that it arrived.")
         except CONNECTION_ERRORS as error:
             print(f"Couldn't send the test alert ({type(error).__name__}). Check OWNER_ALERT_ADDRESS in .env.")
-        print("VPN gateway ready." if asyncio.run(vpn_ready()) else
-              "VPN gateway not ready (checks will run without opening links): uv run sandbox up")
+        if not vpn_set_up():
+            print("No VPN set up (WIREGUARD_PRIVATE_KEY is empty): checks will run without opening links.")
+        else:
+            print("VPN gateway ready." if asyncio.run(vpn_ready()) else
+                  "VPN gateway not ready (checks will run without opening links): uv run sandbox up")
         return
 
     checker = Checker(mailbox=mailbox, records=Records(), family=family,
                       owner_address=os.environ["OWNER_ALERT_ADDRESS"].strip(),
                       owner_name=os.environ.get("OWNER_NAME", "").strip(),
-                      send_ack=os.environ.get("MAILBOX_SEND_ACK", "").strip() == "1")
+                      send_ack=os.environ.get("MAILBOX_SEND_ACK", "").strip() == "1",
+                      use_vpn=vpn_set_up())
+    if not checker.use_vpn:
+        log("No VPN set up: checks run without opening links.")
     try:
         run_forever(checker)
     except KeyboardInterrupt:

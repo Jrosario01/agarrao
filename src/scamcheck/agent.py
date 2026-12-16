@@ -1,4 +1,4 @@
-"""Run one investigation. Every safety setting from CLAUDE.md lives here, in one place."""
+"""Run one investigation. Every safety setting (docs/safety-rules.md) lives here, in one place."""
 
 from __future__ import annotations
 

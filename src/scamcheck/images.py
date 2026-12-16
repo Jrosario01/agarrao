@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 BOX_IMAGE = "scamcheck-pictures:1"
 # gVisor: a stand-in Linux kernel between the box and the real one, so a picture-decoder
 # exploit can't reach this computer's kernel. Registered with Docker by the owner (see
-# CLAUDE.md). If it's missing, the box refuses to run (no quiet fallback). Its standard mode:
+# docs/install.md, step 4). If it's missing, the box refuses to run (no quiet fallback). Its standard mode:
 # gVisor handles networking itself too (here only its own loopback: `--network none`).
 GVISOR_RUNTIME = "runsc"
 MAX_FILE_BYTES = 15 * 1024 * 1024  # 15 MB, same limit as inside the box

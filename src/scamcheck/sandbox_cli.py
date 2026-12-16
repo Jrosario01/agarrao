@@ -125,7 +125,7 @@ def browser_age_line() -> tuple[bool, str]:
     if age is None:
         return False, "browser age unknown (rebuild: docker build -t scamcheck-browser:1 sandbox/browser)"
     if age > BROWSER_MAX_AGE_DAYS:
-        return False, f"the browser release is {age} days old: ask Claude to update it to the newest Playwright"
+        return False, f"the browser release is {age} days old: update it (docs/install.md, Keeping it up to date)"
     return True, f"browser release is {age} days old (update after {BROWSER_MAX_AGE_DAYS})"
 
 
@@ -138,7 +138,7 @@ def gvisor_line() -> tuple[bool, str]:
     from datetime import datetime
     runtimes = docker("info", "--format", "{{range $k, $v := .Runtimes}}{{$k}} {{end}}").stdout.split()
     if images.GVISOR_RUNTIME not in runtimes:
-        return False, "gVisor isn't registered with Docker: pictures and voice notes can't be checked (see CLAUDE.md)"
+        return False, "gVisor isn't registered with Docker: pictures and voice notes can't be checked (docs/install.md, step 4)"
     try:
         version = subprocess.run([str(GVISOR), "--version"], capture_output=True, text=True, timeout=10).stdout
         released = datetime.strptime(version.split("release-")[1][:8], "%Y%m%d")
@@ -146,7 +146,7 @@ def gvisor_line() -> tuple[bool, str]:
         return False, "gVisor's version couldn't be read"
     age = (datetime.now() - released).days
     if age > GVISOR_MAX_AGE_DAYS:
-        return False, f"gVisor release is {age} days old: ask Claude to update it"
+        return False, f"gVisor release is {age} days old: update it (docs/install.md, Keeping it up to date)"
     return True, f"gVisor release is {age} days old (update after {GVISOR_MAX_AGE_DAYS})"
 
 

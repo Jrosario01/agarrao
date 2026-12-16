@@ -1,4 +1,4 @@
-# Email channel setup (M4)
+# Email setup
 
 How the pieces fit together:
 
@@ -94,8 +94,8 @@ It checks these, and uses no AI:
    | `OWNER_ADDRESS` | your own email, the same as `OWNER_ALERT_ADDRESS` in `.env` |
    | `OWNER_NAME` | the name people know you by |
 
-4. In the Editor, replace the two files' contents with this project's (open each with
-   `kate <file>` in a terminal, then Ctrl+A, Ctrl+C):
+4. In the Editor, replace the two files' contents with this project's (open each in a text
+   editor, then select all and copy):
    - `deploy/google-apps-script/appsscript.json`
    - `deploy/google-apps-script/Code.gs`
 
@@ -137,12 +137,12 @@ the instruction in the **subject line**. The body can be empty.
 - A message from someone not on the list waits 30 minutes before it's deleted, so if you add
   them right after they write, their message still gets answered.
 
-Start by adding yourself: `add <your own address> en Jason`.
+Start by adding yourself: `add <your own address> en <your name>`.
 
 `uv run mailbox family` shows the checker's copy of the list. It prints addresses, so run it
 in your own terminal, not in a chat.
 
-### Correcting an answer (M6)
+### Correcting an answer
 
 Silence means an answer was right. When one was wrong:
 
@@ -159,15 +159,17 @@ Silence means an answer was right. When one was wrong:
   lists), the websites that message had, and your words. They teach it about similar
   messages; they never change the rules for the family reply (it still can't say "safe").
 - At most 30 are kept (the oldest is dropped), in `~/.config/scamcheck/corrections.json`.
-- No message is kept for this: rule 6 is unchanged.
+- No message is kept for this: messages are still deleted after the answer.
 
 ## 8. Keep the checker running
 
-These four commands need no `sudo`:
+Run these from the project folder. They need no `sudo`. The second command copies the service
+file, filling in where your project folder and `uv` are:
 
 ```
 mkdir -p ~/.config/systemd/user
-cp deploy/scamcheck-mailbox.service ~/.config/systemd/user/
+sed -e "s#%h/phishing-scam-investigator#$PWD#" -e "s#/usr/bin/uv#$(command -v uv)#" \
+  deploy/scamcheck-mailbox.service > ~/.config/systemd/user/scamcheck-mailbox.service
 systemctl --user daemon-reload
 systemctl --user enable --now scamcheck-mailbox
 ```
@@ -204,7 +206,7 @@ Answers and notes:
 - Scam and suspicious answers end with one line of ours: "Already tapped a link, or shared a
   password, a code, or money? Reply to this email and tell me what you did."
 
-What you get (M6). Alerts never include anything from the message or the reply itself:
+What you get. Alerts never include anything from the message or the reply itself:
 
 - **Guardian alert**, for every scam: who, when, how sure, and the kind of scam from a fixed
   list (e.g. "fake bank or card company, asking for a code (pretends to be Banco Popular
@@ -215,7 +217,7 @@ What you get (M6). Alerts never include anything from the message or the reply i
   remote access, talked to the scammer, or something unclear. They get pre-written steps for
   each, and you get an alert saying what and the steps they were sent. A plain "thanks" gets
   the usual note and no alert. At most 5 replies a person a day are read; later ones get a
-  "contact Jason" note, and you get one alert.
+  "contact <your name>" note (the name in `OWNER_NAME`), and you get one alert.
 - **Weekly summary**, Sundays after 6 pm (or as soon as the computer wakes up after that):
   checks per person, the kinds of scam, replies saying they did something, notes, failures,
   cost, every check by number, and the gVisor and browser ages. To see it any time:

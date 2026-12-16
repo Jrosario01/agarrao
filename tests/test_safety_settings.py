@@ -1,4 +1,4 @@
-"""The CLAUDE.md safety settings, the rule 2 tool list, and the practice model guard."""
+"""The safety settings (docs/safety-rules.md), the rule 2 tool list, and the practice model guard."""
 
 import sys
 from pathlib import Path

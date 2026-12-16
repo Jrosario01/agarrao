@@ -411,6 +411,26 @@ def test_vpn_down_still_answers_and_tells_the_owner_once(setup):
     assert waits == [service.VPN_WAIT_S, 0]  # only the first message waits for it
 
 
+def test_without_a_vpn_set_up_it_checks_at_once_and_never_alerts(setup):
+    checker, box, seen, _ = setup
+
+    async def never_asked(seconds):
+        raise AssertionError("the VPN shouldn't be waited for when none is set up")
+
+    checker.vpn_ok = never_asked
+    checker.use_vpn = False
+    box.deliver(mail())
+    checker.poll_once()
+    assert len(seen) == 1 and len(box.to(MAMI)) == 1 and alerts(box) == []
+
+
+def test_the_vpn_counts_as_set_up_only_with_a_key(monkeypatch):
+    monkeypatch.setenv("WIREGUARD_PRIVATE_KEY", "  ")
+    assert not service.vpn_set_up()
+    monkeypatch.setenv("WIREGUARD_PRIVATE_KEY", "made-up-key")
+    assert service.vpn_set_up()
+
+
 def test_optional_acknowledgment_comes_first(setup):
     checker, box, _, _ = setup
     checker.send_ack = True
